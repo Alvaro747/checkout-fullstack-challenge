@@ -23,7 +23,9 @@ COPY --from=build --chown=node:node /app/src/generated ./src/generated
 COPY --from=build --chown=node:node /app/prisma ./prisma
 COPY --from=build --chown=node:node /app/package.json /app/prisma.config.ts ./
 # Certificados raíz de Amazon RDS: la conexión a PostgreSQL va cifrada y verifica el certificado del servidor.
-ADD --chown=node:node --chmod=444 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/certs/rds-global-bundle.pem
+ADD https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/certs/rds-global-bundle.pem
+# Permisos explícitos: la carpeta debe ser atravesable y el archivo solo de lectura para el usuario node.
+RUN chmod 755 /app/certs && chmod 444 /app/certs/rds-global-bundle.pem
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
