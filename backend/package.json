@@ -84,7 +84,8 @@
       "**/*.ts",
       "!generated/**",
       "!main.ts",
-      "!**/*.module.ts"
+      "!**/*.module.ts",
+      "!**/testing/**"
     ],
     "coverageDirectory": "../coverage",
     "coverageReporters": [
