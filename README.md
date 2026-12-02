@@ -7,11 +7,11 @@ SPA móvil para comprar un producto pagándolo con tarjeta de crédito a través
 | Parte | Estado |
 |---|---|
 | Backend (API) | ✅ Completo: productos, checkout, transacciones, clientes y entregas |
-| Frontend (SPA) | 🚧 En construcción |
+| Frontend (SPA) | ✅ Completo: catálogo, producto, tarjeta y entrega, resumen (Backdrop), resultado |
 | Despliegue en AWS | ✅ En línea (CloudFront + EC2 + RDS en `us-east-2`) |
 
-**En línea:**
-- Sitio: https://d2mwssdkhe0cnx.cloudfront.net (el frontend se publicará aquí; hoy muestra una página provisional)
+**En línea** (sandbox: usa `4242 4242 4242 4242` para un pago aprobado y `4111 1111 1111 1111` para uno rechazado, con cualquier fecha futura y CVC):
+- Tienda: https://d2mwssdkhe0cnx.cloudfront.net (ábrela en el celular o en modo móvil del navegador)
 - API: https://d2mwssdkhe0cnx.cloudfront.net/api/v1
 - Swagger: https://d2mwssdkhe0cnx.cloudfront.net/api/docs
 
@@ -23,7 +23,7 @@ El diseño completo (pantallas, sistema de diseño, estados, catálogo de errore
 
 | Capa | Tecnología |
 |---|---|
-| Frontend | React + Redux Toolkit (Vite, TypeScript) |
+| Frontend | React 19 + Redux Toolkit + React Router 7 (Vite, TypeScript) · CSS propio con Grid y Flexbox |
 | Backend | NestJS 11 (TypeScript) · Arquitectura hexagonal (Ports & Adapters) · Railway Oriented Programming con `neverthrow` |
 | Base de datos | PostgreSQL 16 + Prisma 7 |
 | Tests | Jest (unitarios, e2e e integración contra PostgreSQL) |
@@ -40,7 +40,7 @@ sequenceDiagram
   participant D as PostgreSQL
   participant P as Pasarela
   F->>A: GET /checkout/config
-  A->>P: tokens de aceptación (en caché 10 min)
+  A->>P: tokens de aceptación (de un solo uso)
   F->>P: tokeniza la tarjeta (llave pública)
   P-->>F: tok_…
   F->>A: POST /transactions
@@ -145,6 +145,18 @@ Prefijo `/api/v1`. Documentación interactiva en **Swagger: `/api/docs`**. El Op
 
 ---
 
+## Frontend
+
+- **Flux con Redux Toolkit:** los componentes solo hacen `dispatch`; los thunks hablan con `services/` y los slices deciden el estado. Ningún componente llama a `fetch`.
+- **El checkout es una máquina de pasos** (`PRODUCT → CARD → DELIVERY → SUMMARY → RESULT`) que se abre sobre la página del producto: un modal (bottom sheet en móvil) con tarjeta y entrega, el resumen como **Backdrop de Material** y la pantalla de resultado con polling.
+- **La tarjeta nunca toca nuestra API:** el navegador la tokeniza directo con la pasarela (llave pública). El número y el CVC viven solo en el estado local del formulario; el token, solo en memoria.
+- **Resiliente a recargas:** en `localStorage` se guarda solo el progreso no sensible (paso, producto, cantidad, entrega, marca y últimos 4, transacción). Si se recarga durante el pago, retoma el polling; si se recarga antes, vuelve a pedir la tarjeta con la entrega ya llena.
+- **Sin cobros dobles:** el botón se bloquea mientras se envía, y si el cobro ya salió (doble clic, otra pestaña, recarga) solo consulta el estado.
+- **Cada error del catálogo tiene su respuesta en la UI:** stock agotado ajusta la cantidad, tarjeta rechazada vuelve al paso de la tarjeta, pasarela caída ofrece «Reintentar», 429 indica cuánto esperar. Los resultados siempre dicen si hubo cobro.
+- **Validación en vivo:** Luhn, VISA/MasterCard por BIN (con logo), vencimiento, CVC y los mismos formatos que valida el backend; los errores aparecen al salir del campo.
+- **Mobile first** (probado en 375 × 667 sin scroll horizontal), escritorio con catálogo de 3 columnas y modal centrado, botones de 44 px, foco atrapado en los diálogos, `aria-live` en el estado del pago y `prefers-reduced-motion`.
+- **Ilustraciones WebP propias** (menos de 10 KB cada una), generadas con `npm run images`.
+
 ## Logs y trazabilidad
 
 - **Logs estructurados (pino):** JSON de una línea en producción, consultables por campo en CloudWatch Logs Insights; formato legible en desarrollo.
@@ -182,23 +194,55 @@ cp .env.example .env                 # completar la URL y las llaves del sandbox
 npm install                          # también genera el cliente de Prisma
 npm run db:migrate && npm run db:seed
 npm run start:dev                    # http://localhost:3000/api/docs
+
+cd ../frontend                       # en otra terminal
+npm install
+npm run dev                          # http://localhost:5173 (las llamadas a /api van al backend)
 ```
+
+## Despliegue en AWS
+
+Una sola stack de CDK (`infra/`) en `us-east-2`:
+- **CloudFront** sirve la SPA desde un bucket S3 privado (OAC) y envía `/api/*` a la API.
+- **La API** corre en Docker en una **EC2 t4g.micro**.
+- **La base** es un **RDS PostgreSQL db.t4g.micro** en una subred aislada.
+- **Las llaves** viven en Secrets Manager.
+- **Los logs** van a CloudWatch y se guardan 7 días.
+- **No hay NAT Gateway.** Cuesta unos US$25 al mes.
+
+```bash
+cd frontend && npm run build                    # la SPA que se publica en S3
+cd ../infra
+PAYMENT_GATEWAY_ORIGIN=https://<host-de-la-pasarela> npx cdk deploy
+# Una sola vez: cargar la URL y las llaves de la pasarela en el secreto checkout/payment-gateway
+```
+
+Al arrancar, la EC2 lee los secretos, aplica las migraciones por SSL contra RDS y levanta la API. Los archivos con hash de la SPA se cachean un año y el `index.html` se revalida en cada visita. `npx cdk destroy` borra todo.
 
 ## Tests
 
+Todo con Jest. Ambos proyectos fallan si la cobertura baja del 80 %.
+
 ```bash
-npm run test:cov    # unitarios con cobertura (falla si baja del 80 %)
+cd backend
+npm run test:cov    # unitarios con cobertura
 npm run test:e2e    # la app completa con la base y la pasarela en memoria
 npm run test:int    # integración contra PostgreSQL real (base checkout_test)
+
+cd frontend
+npm run test:cov    # componentes, store y servicios con Testing Library (jsdom)
 ```
 
-| Backend | Resultado |
-|---|---|
-| Unitarios | 214 tests · **98,7 % statements · 88,2 % branches · 99 % functions · 99,1 % lines** |
-| e2e | 10 tests: compra completa, 409, 400 con todos los campos, rate limiting |
-| Integración (PostgreSQL) | 10 tests: reserva del cobro y cierre idempotente bajo concurrencia, stock nunca negativo, `CHECK` |
+| Proyecto | Tests | Statements | Branches | Functions | Lines |
+|---|---|---|---|---|---|
+| **Backend** (unitarios) | 231 | **98,78 %** | **88,86 %** | **99,05 %** | **99,17 %** |
+| **Frontend** | 189 | **99,86 %** | **97,06 %** | **100 %** | **99,85 %** |
 
-Frontend: pendiente.
+Además, en el backend:
+- **e2e:** 11 tests (compra completa, 409, 400 con todos los campos, rate limiting y `requestId`).
+- **Integración contra PostgreSQL:** 10 tests (reserva del cobro y cierre idempotente bajo concurrencia, stock nunca negativo, `CHECK`).
+
+La infraestructura tiene 11 tests sobre la plantilla de CDK. El flujo completo también se probó en un navegador real (375 × 667) contra el sandbox: compra aprobada, rechazada, «Intentar con otra tarjeta» y recargas a mitad del pago.
 
 ---
 
@@ -211,7 +255,12 @@ backend/
   src/application/     casos de uso con ROP
   src/infrastructure/  adaptadores: http, database (Prisma), payment-gateway
   test/                e2e e integración
-frontend/              SPA React (en construcción)
-infra/                 AWS CDK (en construcción)
+frontend/
+  src/store/           Redux: productos, checkout y persistencia en localStorage
+  src/pages/           catálogo y producto (una por ruta)
+  src/components/      modal de tarjeta y entrega, resumen (Backdrop), resultado y ui/
+  src/services/        API propia y tokenización en la pasarela
+  src/utils/           reglas puras: tarjeta, entrega, dinero, polling
+infra/                 AWS CDK: red, RDS, EC2, CloudFront + S3, secretos y logs
 docs/                  arquitectura
 ```
