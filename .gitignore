@@ -24,3 +24,6 @@ npm-debug.log*
 # Material privado de la prueba: nunca debe entrar al repo
 *.pdf
 REQUERIMIENTO*.md
+
+# Cliente de Prisma generado (se crea con `prisma generate`)
+backend/src/generated/
