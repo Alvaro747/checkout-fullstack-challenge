@@ -1,0 +1,48 @@
+/* Sistema de diseño (ver docs/arquitectura.html · «Sistema de diseño de la app»). */
+:root {
+  /* Color */
+  --ink: #2c2a29;
+  --ink-2: #4a4745;
+  --muted: #6e6a67;
+  --paper: #fafafa;
+  --surface: #ffffff;
+  --line: #e7e4e0;
+  --mint: #b0f2ae;
+  --mint-strong: #8fe58c;
+  --accent: #00825a;
+  --sky: #99d1fc;
+  --lime: #dfff61;
+  --warn: #a86a08;
+  --warn-bg: #fff3dc;
+  --bad: #cf3a3a;
+  --bad-bg: #fdecec;
+  --ok-bg: #e6f8e5;
+
+  /* Tipografía */
+  --font-display: 'Bricolage Grotesque', 'Manrope', system-ui, sans-serif;
+  --font-text: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --fs-xs: 11.5px;
+  --fs-sm: 13.5px;
+  --fs-md: 14px;
+  --fs-base: 15px;
+  --fs-lg: 19px;
+  --fs-xl: 21px;
+  --fs-2xl: 27px;
+
+  /* Espacio (múltiplos de 4) y forma */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --gutter: 16px;
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-lg: 22px;
+  --touch: 44px;
+  --shadow: 0 1px 2px rgb(44 42 41 / 6%), 0 8px 24px rgb(44 42 41 / 8%);
+  --shadow-up: 0 -8px 32px rgb(44 42 41 / 18%);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
