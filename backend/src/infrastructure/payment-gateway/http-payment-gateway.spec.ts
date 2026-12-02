@@ -77,8 +77,11 @@ describe('HttpPaymentGateway', () => {
     };
   };
 
-  it('exposes the public key', () => {
+  it('exposes the public key and the card tokenization url', () => {
     expect(gateway.publicKey()).toBe('pub_test_123');
+    expect(gateway.cardTokenizationUrl()).toBe(
+      'https://sandbox.example.com/v1/tokens/cards',
+    );
   });
 
   describe('getAcceptance', () => {

@@ -7,6 +7,7 @@ export interface CheckoutConfig {
   currency: string;
   fees: Fees;
   publicKey: string;
+  cardTokenizationUrl: string;
   acceptance: Acceptance;
 }
 
@@ -25,6 +26,7 @@ export class GetCheckoutConfig {
       currency: CURRENCY,
       fees: this.fees,
       publicKey: this.gateway.publicKey(),
+      cardTokenizationUrl: this.gateway.cardTokenizationUrl(),
       acceptance,
     }));
   }

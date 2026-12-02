@@ -118,6 +118,8 @@ export interface ChargeRequest {
 
 export interface PaymentGateway {
   publicKey(): string;
+  /** URL a la que el navegador envía la tarjeta para tokenizarla (con la llave pública). */
+  cardTokenizationUrl(): string;
   /** Tokens de aceptación de los términos y del tratamiento de datos. */
   getAcceptance(): ResultAsync<Acceptance, DomainError>;
   /**

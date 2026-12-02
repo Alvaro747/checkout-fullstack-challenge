@@ -58,6 +58,10 @@ export class HttpPaymentGateway implements PaymentGateway {
     return this.settings.publicKey;
   }
 
+  cardTokenizationUrl(): string {
+    return `${this.settings.apiUrl}/tokens/cards`;
+  }
+
   getAcceptance(): ResultAsync<Acceptance, DomainError> {
     const cached = this.acceptanceCache;
     if (cached && cached.expiresAt > this.now()) {

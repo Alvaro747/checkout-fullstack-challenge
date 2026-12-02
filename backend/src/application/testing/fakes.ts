@@ -237,6 +237,10 @@ export class FakeGateway implements PaymentGateway {
     return 'pub_test_123';
   }
 
+  cardTokenizationUrl() {
+    return 'https://sandbox.example.com/v1/tokens/cards';
+  }
+
   getAcceptance() {
     return this.acceptanceReply();
   }
