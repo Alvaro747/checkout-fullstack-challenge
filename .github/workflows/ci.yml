@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend · lint, tests y build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: checkout
+          POSTGRES_PASSWORD: checkout
+          POSTGRES_DB: checkout
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U checkout -d checkout"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      # prisma.config.ts la exige incluso para generar el cliente; los tests de integración usan su propia base.
+      DATABASE_URL: postgresql://checkout:checkout@localhost:5432/checkout?schema=public
+      DATABASE_URL_TEST: postgresql://checkout:checkout@localhost:5432/checkout_test?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run lint:check
+      - name: Unit tests (cobertura mínima 80 %)
+        run: npm run test:cov
+      - run: npm run test:e2e
+      - name: Integration tests (PostgreSQL real)
+        run: npm run test:int
+      - run: npm run build
+      - name: Coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend/coverage/lcov-report
+          if-no-files-found: ignore
+
+  infra:
+    name: Infra · tipos y tests de la plantilla
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
