@@ -15,7 +15,8 @@ RUN npm run build
 # ---------- Runtime ----------
 FROM node:24-alpine
 WORKDIR /app
-ENV NODE_ENV=production
+# Sin avisos de actualización de npm/Prisma en los logs de arranque.
+ENV NODE_ENV=production NPM_CONFIG_UPDATE_NOTIFIER=false PRISMA_HIDE_UPDATE_MESSAGE=true
 # Se conserva el CLI de Prisma (migraciones) y tsx (seed): se ejecutan al arrancar el contenedor.
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
