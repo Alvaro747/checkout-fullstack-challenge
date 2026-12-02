@@ -230,7 +230,12 @@ describe('PrismaTransactionRepository', () => {
           statusReason: 'Sin stock al confirmar el pago; requiere reembolso.',
         },
       });
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('TX-8F2K91QZ'));
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'transaction.paid_without_stock',
+          reference: 'TX-8F2K91QZ',
+        }),
+      );
     });
 
     it('DECLINED: does not touch the stock and cancels the delivery', async () => {
