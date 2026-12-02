@@ -1,4 +1,9 @@
-import type { CheckoutConfig, Product, Transaction } from '../types';
+import type {
+  CheckoutConfig,
+  Department,
+  Product,
+  Transaction,
+} from '../types';
 
 export const product: Product = {
   id: '6f1c1f1e-1b2a-4c3d-8e9f-0a1b2c3d4e5f',
@@ -56,8 +61,8 @@ export const transaction = (
     status: 'PENDING',
     statusReason: null,
     addressLine: 'Cl. 10 #5-20, apto 301',
-    city: 'Bogotá',
-    region: 'Cundinamarca',
+    city: 'Medellín',
+    region: 'Antioquia',
   },
   createdAt: '2026-12-02T15:00:00.000Z',
   finalizedAt: null,
@@ -69,8 +74,8 @@ export const delivery = {
   email: 'ana@correo.co',
   phoneNumber: '300 123 4567',
   addressLine: 'Cl. 10 #5-20, apto 301',
-  city: 'Bogotá',
-  region: 'Cundinamarca',
+  city: 'Medellín',
+  region: 'Antioquia',
   acceptTerms: true,
   acceptPersonalData: true,
 };
@@ -90,3 +95,25 @@ export const jsonResponse = (
         : Promise.resolve(body),
     headers: { get: (name: string) => headers[name] ?? null },
   }) as unknown as Response;
+
+/** Subconjunto de la DIVIPOLA para los tests. */
+export const departments: Department[] = [
+  {
+    code: '05',
+    name: 'Antioquia',
+    cities: [
+      { code: '05001', name: 'Medellín' },
+      { code: '05266', name: 'Envigado' },
+    ],
+  },
+  {
+    code: '11',
+    name: 'Bogotá, D.C.',
+    cities: [{ code: '11001', name: 'Bogotá, D.C.' }],
+  },
+  {
+    code: '76',
+    name: 'Valle del Cauca',
+    cities: [{ code: '76001', name: 'Cali' }],
+  },
+];

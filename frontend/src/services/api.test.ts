@@ -28,6 +28,7 @@ describe('api', () => {
       '/checkout/config',
       undefined,
     ],
+    ['getLocations', () => api.getLocations(), '/locations', undefined],
     [
       'getTransaction',
       () => api.getTransaction('t1'),

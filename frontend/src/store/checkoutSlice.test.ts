@@ -197,8 +197,8 @@ describe('payOrder', () => {
       },
       delivery: {
         addressLine: 'Cl. 10 #5-20, apto 301',
-        city: 'Bogotá',
-        region: 'Cundinamarca',
+        city: 'Medellín',
+        region: 'Antioquia',
       },
     });
     expect(pay).toHaveBeenCalledWith(transaction().id, {

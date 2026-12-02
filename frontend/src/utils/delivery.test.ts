@@ -1,7 +1,10 @@
-import { delivery } from '../test/fixtures';
+import { delivery, departments } from '../test/fixtures';
 import {
+  citiesOf,
   normalizeSpaces,
   phoneDigits,
+  placeLabel,
+  searchKey,
   toTransactionBody,
   validateDelivery,
   type DeliveryForm,
@@ -9,7 +12,7 @@ import {
 
 describe('validateDelivery', () => {
   it('has no errors for valid data', () => {
-    expect(validateDelivery(delivery)).toEqual({});
+    expect(validateDelivery(delivery, departments)).toEqual({});
   });
 
   it.each<[Partial<DeliveryForm>, keyof DeliveryForm, string]>([
@@ -33,10 +36,12 @@ describe('validateDelivery', () => {
       'Celular de 10 dígitos que empiece por 3.',
     ],
     [{ addressLine: 'Cl 1' }, 'addressLine', 'Escribe la dirección completa.'],
-    [{ city: 'B' }, 'city', 'Escribe la ciudad.'],
-    [{ city: 'Bogotá 123' }, 'city', 'Usa solo letras y espacios.'],
-    [{ region: '' }, 'region', 'Escribe el departamento.'],
-    [{ region: 'Cund1' }, 'region', 'Usa solo letras y espacios.'],
+    [{ region: '' }, 'region', 'Elige el departamento de la lista.'],
+    [{ region: 'antioquia' }, 'region', 'Elige el departamento de la lista.'],
+    [{ region: 'Cundinamarca' }, 'city', 'Primero elige el departamento.'],
+    [{ city: '' }, 'city', 'Elige la ciudad de la lista.'],
+    [{ city: 'Cali' }, 'city', 'Elige la ciudad de la lista.'],
+    [{ city: 'Medellin' }, 'city', 'Elige la ciudad de la lista.'],
     [
       { acceptTerms: false },
       'acceptTerms',
@@ -48,17 +53,45 @@ describe('validateDelivery', () => {
       'Debes autorizar el tratamiento de datos para pagar.',
     ],
   ])('%j → %s', (change, field, message) => {
-    expect(validateDelivery({ ...delivery, ...change })[field]).toBe(message);
+    expect(
+      validateDelivery({ ...delivery, ...change }, departments)[field],
+    ).toBe(message);
+  });
+
+  it('rejects any place while the list is not loaded', () => {
+    expect(validateDelivery(delivery, [])).toMatchObject({
+      region: 'Elige el departamento de la lista.',
+      city: 'Primero elige el departamento.',
+    });
   });
 
   it('accepts a phone with spaces or dashes and an uppercase email', () => {
     expect(
-      validateDelivery({
-        ...delivery,
-        phoneNumber: '300-123-4567',
-        email: ' ANA@Correo.CO ',
-      }),
+      validateDelivery(
+        { ...delivery, phoneNumber: '300-123-4567', email: ' ANA@Correo.CO ' },
+        departments,
+      ),
     ).toEqual({});
+  });
+});
+
+describe('places', () => {
+  it('lists the cities of a department', () => {
+    expect(citiesOf(departments, 'Antioquia')).toEqual([
+      'Medellín',
+      'Envigado',
+    ]);
+    expect(citiesOf(departments, 'Narnia')).toEqual([]);
+  });
+
+  it('searches without accents or case', () => {
+    expect(searchKey('  Bogotá, D.C. ')).toBe('bogota, d.c.');
+    expect(searchKey('MEDELLÍN')).toBe(searchKey('medellin'));
+  });
+
+  it('does not repeat Bogotá in the label', () => {
+    expect(placeLabel('Medellín', 'Antioquia')).toBe('Medellín, Antioquia');
+    expect(placeLabel('Bogotá, D.C.', 'Bogotá, D.C.')).toBe('Bogotá, D.C.');
   });
 });
 
@@ -70,7 +103,6 @@ describe('toTransactionBody', () => {
         fullName: '  Ana   Gómez ',
         email: ' ANA@Correo.co',
         phoneNumber: '300 123-4567',
-        city: ' Bogotá ',
       }),
     ).toEqual({
       productId: 'p1',
@@ -82,8 +114,8 @@ describe('toTransactionBody', () => {
       },
       delivery: {
         addressLine: 'Cl. 10 #5-20, apto 301',
-        city: 'Bogotá',
-        region: 'Cundinamarca',
+        city: 'Medellín',
+        region: 'Antioquia',
       },
     });
   });

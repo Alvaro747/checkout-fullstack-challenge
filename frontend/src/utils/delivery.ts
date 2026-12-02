@@ -1,5 +1,8 @@
+import type { Department } from '../types';
+
 /**
  * Datos de entrega: las mismas reglas que valida el backend (DTOs), para avisar antes de enviar.
+ * El departamento y la ciudad solo pueden ser de la DIVIPOLA (GET /locations).
  */
 
 export interface DeliveryForm {
@@ -27,7 +30,6 @@ export const EMPTY_DELIVERY: DeliveryForm = {
 };
 
 const PERSON_NAME = /^[A-Za-zÀ-ÖØ-öø-ÿ' .-]+$/;
-const PLACE_NAME = /^[A-Za-zÀ-ÖØ-öø-ÿ' .()-]+$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export const normalizeSpaces = (value: string): string =>
@@ -49,7 +51,46 @@ function text(
   return undefined;
 }
 
-export function validateDelivery(form: DeliveryForm): DeliveryErrors {
+/** Para buscar sin importar tildes ni mayúsculas: «Bogota» encuentra «Bogotá, D.C.». */
+export const searchKey = (value: string): string =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
+/** Las que empiezan por lo escrito van primero; luego las que lo contienen. */
+export function filterOptions(
+  options: readonly string[],
+  query: string,
+): string[] {
+  const key = searchKey(query);
+  if (!key) return [...options];
+  const starts: string[] = [];
+  const contains: string[] = [];
+  for (const option of options) {
+    const optionKey = searchKey(option);
+    if (optionKey.startsWith(key)) starts.push(option);
+    else if (optionKey.includes(key)) contains.push(option);
+  }
+  return [...starts, ...contains];
+}
+
+export const citiesOf = (
+  departments: readonly Department[],
+  region: string,
+): string[] =>
+  departments.find((d) => d.name === region)?.cities.map((c) => c.name) ?? [];
+
+/** «Medellín, Antioquia»; en Bogotá la ciudad y el departamento se llaman igual. */
+export const placeLabel = (city: string, region: string): string =>
+  city === region ? city : `${city}, ${region}`;
+
+export function validateDelivery(
+  form: DeliveryForm,
+  departments: readonly Department[],
+): DeliveryErrors {
+  const regionValid = departments.some((d) => d.name === form.region);
   const email = form.email.trim().toLowerCase();
   const errors: DeliveryErrors = {
     fullName: text(form.fullName, 3, 80, PERSON_NAME, {
@@ -67,14 +108,12 @@ export function validateDelivery(form: DeliveryForm): DeliveryErrors {
     addressLine: text(form.addressLine, 5, 120, null, {
       empty: 'Escribe la dirección completa.',
     }),
-    city: text(form.city, 2, 60, PLACE_NAME, {
-      empty: 'Escribe la ciudad.',
-      pattern: 'Usa solo letras y espacios.',
-    }),
-    region: text(form.region, 2, 60, PLACE_NAME, {
-      empty: 'Escribe el departamento.',
-      pattern: 'Usa solo letras y espacios.',
-    }),
+    region: regionValid ? undefined : 'Elige el departamento de la lista.',
+    city: !regionValid
+      ? 'Primero elige el departamento.'
+      : citiesOf(departments, form.region).includes(form.city)
+        ? undefined
+        : 'Elige la ciudad de la lista.',
     acceptTerms: form.acceptTerms
       ? undefined
       : 'Debes aceptar el reglamento para pagar.',
@@ -103,8 +142,8 @@ export function toTransactionBody(
     },
     delivery: {
       addressLine: normalizeSpaces(form.addressLine),
-      city: normalizeSpaces(form.city),
-      region: normalizeSpaces(form.region),
+      city: form.city,
+      region: form.region,
     },
   };
 }

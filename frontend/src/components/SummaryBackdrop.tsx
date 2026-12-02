@@ -1,6 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { errorDismissed, payOrder, stepChanged } from '../store/checkoutSlice';
 import { useAppDispatch, useAppSelector } from '../store';
+import { placeLabel } from '../utils/delivery';
 import { formatCOP, orderTotals } from '../utils/money';
 import type { Product } from '../types';
 import { Banner } from './ui/Banner';
@@ -82,9 +83,7 @@ export function SummaryBackdrop({ product }: { product: Product }) {
             </span>
             <span>
               <strong>{delivery.addressLine}</strong>
-              <small>
-                {delivery.city}, {delivery.region}
-              </small>
+              <small>{placeLabel(delivery.city, delivery.region)}</small>
             </span>
           </li>
         </ul>
