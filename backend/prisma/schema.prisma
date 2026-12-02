@@ -1,0 +1,110 @@
+// Modelo de datos del checkout. Detalle y reglas en docs/arquitectura.html (sección "Modelo de datos").
+// Los CHECK (stock >= 0, quantity > 0) se agregan en la migración SQL porque Prisma no los soporta en el schema.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TransactionStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  VOIDED
+  ERROR
+}
+
+enum DeliveryStatus {
+  PENDING
+  ASSIGNED
+  ON_HOLD
+  CANCELLED
+}
+
+model Product {
+  id           String   @id @default(uuid()) @db.Uuid
+  sku          String   @unique
+  name         String
+  description  String
+  imageUrl     String   @map("image_url")
+  priceInCents Int      @map("price_in_cents")
+  currency     String   @default("COP") @db.Char(3)
+  stock        Int
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  transactions Transaction[]
+  deliveries   Delivery[]
+
+  @@map("products")
+}
+
+model Customer {
+  id          String   @id @default(uuid()) @db.Uuid
+  email       String   @unique
+  fullName    String   @map("full_name")
+  phoneNumber String   @map("phone_number")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  transactions Transaction[]
+  deliveries   Delivery[]
+
+  @@map("customers")
+}
+
+model Transaction {
+  id                    String            @id @default(uuid()) @db.Uuid
+  reference             String            @unique
+  productId             String            @map("product_id") @db.Uuid
+  customerId            String            @map("customer_id") @db.Uuid
+  quantity              Int
+  productAmountInCents  Int               @map("product_amount_in_cents")
+  baseFeeInCents        Int               @map("base_fee_in_cents")
+  deliveryFeeInCents    Int               @map("delivery_fee_in_cents")
+  totalAmountInCents    Int               @map("total_amount_in_cents")
+  currency              String            @default("COP") @db.Char(3)
+  status                TransactionStatus @default(PENDING)
+  statusMessage         String?           @map("status_message")
+  gatewayTransactionId  String?           @unique @map("gateway_transaction_id")
+  cardBrand             String?           @map("card_brand")
+  cardLastFour          String?           @map("card_last_four") @db.Char(4)
+  createdAt             DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  finalizedAt           DateTime?         @map("finalized_at") @db.Timestamptz(6)
+
+  product  Product   @relation(fields: [productId], references: [id])
+  customer Customer  @relation(fields: [customerId], references: [id])
+  delivery Delivery?
+
+  @@index([status])
+  @@map("transactions")
+}
+
+model Delivery {
+  id            String         @id @default(uuid()) @db.Uuid
+  transactionId String         @unique @map("transaction_id") @db.Uuid
+  productId     String         @map("product_id") @db.Uuid
+  customerId    String         @map("customer_id") @db.Uuid
+  recipientName String         @map("recipient_name")
+  phoneNumber   String         @map("phone_number")
+  addressLine   String         @map("address_line")
+  city          String
+  region        String
+  postalCode    String?        @map("postal_code")
+  status        DeliveryStatus @default(PENDING)
+  statusReason  String?        @map("status_reason")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  product     Product     @relation(fields: [productId], references: [id])
+  customer    Customer    @relation(fields: [customerId], references: [id])
+
+  @@map("deliveries")
+}
