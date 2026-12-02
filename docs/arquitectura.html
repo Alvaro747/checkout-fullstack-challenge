@@ -1242,6 +1242,7 @@ const STATUS = { PRODUCT_NOT_FOUND: 404, OUT_OF_STOCK: 409, … };</pre>
 │   │   ├── pay-transaction.ts
 │   │   └── get-transaction-status.ts
 │   ├── <span class="d">infrastructure/</span>
+│   │   ├── config.ts
 │   │   ├── http/
 │   │   ├── database/
 │   │   └── payment-gateway/
@@ -1275,6 +1276,7 @@ const STATUS = { PRODUCT_NOT_FOUND: 404, OUT_OF_STOCK: 409, … };</pre>
           <tr><td class="mono">infrastructure/http/</td><td>Controllers y DTOs. Traducen HTTP ↔ caso de uso.</td><td><code>TransactionsController</code>, <code>CreateTransactionDto</code></td></tr>
           <tr><td class="mono">infrastructure/database/</td><td>Implementan los puertos de repositorio con Prisma.</td><td><code>PrismaTransactionRepository</code></td></tr>
           <tr><td class="mono">infrastructure/payment-gateway/</td><td>Implementa <code>PaymentGateway</code> con fetch: firma SHA256, llaves y timeouts.</td><td><code>HttpPaymentGateway</code></td></tr>
+          <tr><td class="mono">infrastructure/config.ts</td><td>Valida las variables de entorno al arrancar; si falta alguna, la API no inicia y dice cuál.</td><td><code>validateEnv(process.env)</code></td></tr>
           <tr><td class="mono">app.module.ts</td><td>Conecta cada puerto con su adaptador.</td><td><code>{ provide: PRODUCT_REPO, useClass: PrismaProductRepository }</code></td></tr>
         </tbody>
       </table></div>
