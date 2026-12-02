@@ -74,33 +74,7 @@ Si el usuario recarga la página en cualquier paso, la app retoma donde iba.
 
 Todo vive en **una sola stack de CDK** en `us-east-2` (Ohio); solo CloudFront es global.
 
-```mermaid
-flowchart TB
-  user(["📱 Cliente · navegador"])
-  gw[["💳 Pasarela de pagos (sandbox)"]]
-  cf["<b>CloudFront</b> · global<br/>HTTPS · HTTP/3 · headers de seguridad<br/>+ CloudFront Function para las rutas de la SPA"]
-
-  subgraph region["AWS us-east-2 · Ohio"]
-    s3[("<b>S3</b> privado<br/>SPA · solo CloudFront lo lee (OAC)")]
-    subgraph vpc["VPC · 2 zonas · sin NAT Gateway"]
-      ec2["<b>EC2</b> t4g.micro ARM<br/>Docker · API NestJS<br/>subred pública"]
-      rds[("<b>RDS</b> PostgreSQL 16<br/>db.t4g.micro · cifrada<br/>subred aislada, sin internet")]
-    end
-    sm["<b>Secrets Manager</b><br/>base y pasarela"]
-    ecr["<b>ECR</b><br/>imagen de la API"]
-    cw["<b>CloudWatch Logs</b><br/>JSON · 7 días"]
-  end
-
-  user -->|"① HTTPS"| cf
-  cf -->|"② páginas, JS e imágenes"| s3
-  cf -->|"③ /api/* · el puerto 80<br/>solo acepta a CloudFront"| ec2
-  ec2 -->|"④ SQL por TLS verificado"| rds
-  ec2 -->|"⑤ cobro firmado"| gw
-  user -.->|"tokeniza la tarjeta<br/>directo, llave pública"| gw
-  ec2 -.->|"al arrancar"| sm
-  ec2 -.->|"al arrancar"| ecr
-  ec2 -->|"cada petición"| cw
-```
+![Arquitectura en AWS: CloudFront, S3, VPC con EC2 y RDS en us-east-2, Secrets Manager, ECR, CloudWatch Logs, Systems Manager, IAM, CloudFormation y Lambda](docs/diagrams/aws-architecture.png)
 
 **Cómo se usa en una compra:** ① el navegador habla siempre con CloudFront por HTTPS. ② Las páginas salen de S3; una CloudFront Function lleva cualquier ruta de la SPA a `index.html`. ③ Todo lo que empieza por `/api/` va a la EC2, que solo acepta tráfico de CloudFront. ④ La API guarda y lee en RDS, que no tiene salida a internet. ⑤ La API cobra en la pasarela con la llave privada. La tarjeta nunca pasa por AWS: el navegador la tokeniza directo con la pasarela.
 
