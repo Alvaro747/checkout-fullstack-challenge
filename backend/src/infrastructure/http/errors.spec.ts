@@ -1,6 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import { err, ok } from 'neverthrow';
-import { productNotFound } from '../../domain/errors';
+import { persistenceError, productNotFound } from '../../domain/errors';
 import {
   apiError,
   isApiErrorBody,
@@ -46,6 +46,21 @@ describe('toHttpException', () => {
         message: 'El producto no existe o ya no está disponible.',
       },
     });
+  });
+});
+
+describe('toHttpException (persistence)', () => {
+  it('maps PERSISTENCE_ERROR to a generic 500 that hides the operation', () => {
+    const exception = toHttpException(persistenceError('products.findAll'));
+
+    expect(exception.getStatus()).toBe(500);
+    expect(exception.getResponse()).toEqual({
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'Algo salió mal. Inténtalo de nuevo.',
+      },
+    });
+    expect(JSON.stringify(exception.getResponse())).not.toContain('products');
   });
 });
 

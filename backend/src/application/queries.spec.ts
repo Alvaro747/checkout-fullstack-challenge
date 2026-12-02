@@ -1,3 +1,5 @@
+import { errAsync, okAsync } from 'neverthrow';
+import { persistenceError } from '../domain/errors';
 import type { Product } from '../domain/models';
 import type { ProductRepository } from '../domain/ports';
 import { GetProduct, GetProducts } from './queries';
@@ -15,9 +17,15 @@ const grinder: Product = {
 
 /** Repositorio falso en memoria: el caso de uso se prueba sin base de datos. */
 const inMemoryRepository = (products: Product[]): ProductRepository => ({
-  findAll: () => Promise.resolve(products),
-  findById: (id) => Promise.resolve(products.find((p) => p.id === id) ?? null),
+  findAll: () => okAsync(products),
+  findById: (id) => okAsync(products.find((p) => p.id === id) ?? null),
 });
+
+/** Repositorio cuya base de datos falla. */
+const brokenRepository: ProductRepository = {
+  findAll: () => errAsync(persistenceError('products.findAll')),
+  findById: () => errAsync(persistenceError('products.findById')),
+};
 
 describe('GetProducts', () => {
   it('returns every product on the success track', async () => {
@@ -33,6 +41,15 @@ describe('GetProducts', () => {
     const result = await new GetProducts(inMemoryRepository([])).execute();
 
     expect(result._unsafeUnwrap()).toEqual([]);
+  });
+
+  it('keeps a database failure on the error track', async () => {
+    const result = await new GetProducts(brokenRepository).execute();
+
+    expect(result._unsafeUnwrapErr()).toEqual({
+      type: 'PERSISTENCE_ERROR',
+      operation: 'products.findAll',
+    });
   });
 });
 
@@ -55,6 +72,14 @@ describe('GetProduct', () => {
     expect(result._unsafeUnwrapErr()).toEqual({
       type: 'PRODUCT_NOT_FOUND',
       productId: missingId,
+    });
+  });
+
+  it('does not mistake a database failure for a missing product', async () => {
+    const result = await new GetProduct(brokenRepository).execute(grinder.id);
+
+    expect(result._unsafeUnwrapErr()).toMatchObject({
+      type: 'PERSISTENCE_ERROR',
     });
   });
 });

@@ -1,4 +1,5 @@
 import { HttpException } from '@nestjs/common';
+import { okAsync } from 'neverthrow';
 import { GetProduct, GetProducts } from '../../application/queries';
 import type { Product } from '../../domain/models';
 import type { ProductRepository } from '../../domain/ports';
@@ -17,9 +18,8 @@ const grinder: Product = {
 
 const controllerWith = (products: Product[]) => {
   const repository: ProductRepository = {
-    findAll: () => Promise.resolve(products),
-    findById: (id) =>
-      Promise.resolve(products.find((p) => p.id === id) ?? null),
+    findAll: () => okAsync(products),
+    findById: (id) => okAsync(products.find((p) => p.id === id) ?? null),
   };
   return new ProductsController(
     new GetProducts(repository),

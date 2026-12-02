@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { PrismaService } from './prisma.service';
 import { PrismaProductRepository } from './prisma-product.repository';
 
@@ -33,7 +34,9 @@ describe('PrismaProductRepository', () => {
     const findMany = jest.fn().mockResolvedValue([row]);
     const repository = new PrismaProductRepository(prismaWith({ findMany }));
 
-    await expect(repository.findAll()).resolves.toEqual([domainProduct]);
+    const result = await repository.findAll();
+
+    expect(result._unsafeUnwrap()).toEqual([domainProduct]);
     expect(findMany).toHaveBeenCalledWith({
       orderBy: [{ createdAt: 'asc' }, { name: 'asc' }],
     });
@@ -43,7 +46,7 @@ describe('PrismaProductRepository', () => {
     const findUnique = jest.fn().mockResolvedValue(row);
     const repository = new PrismaProductRepository(prismaWith({ findUnique }));
 
-    const product = await repository.findById(row.id);
+    const product = (await repository.findById(row.id))._unsafeUnwrap();
 
     expect(product).toEqual(domainProduct);
     expect(product).not.toHaveProperty('createdAt');
@@ -54,6 +57,44 @@ describe('PrismaProductRepository', () => {
     const findUnique = jest.fn().mockResolvedValue(null);
     const repository = new PrismaProductRepository(prismaWith({ findUnique }));
 
-    await expect(repository.findById(row.id)).resolves.toBeNull();
+    const result = await repository.findById(row.id);
+
+    expect(result._unsafeUnwrap()).toBeNull();
+  });
+
+  it('turns a database failure into PERSISTENCE_ERROR and logs the cause', async () => {
+    const logError = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const findMany = jest
+      .fn()
+      .mockRejectedValue(new Error('connection refused'));
+    const repository = new PrismaProductRepository(prismaWith({ findMany }));
+
+    const result = await repository.findAll();
+
+    expect(result._unsafeUnwrapErr()).toEqual({
+      type: 'PERSISTENCE_ERROR',
+      operation: 'products.findAll',
+    });
+    expect(logError).toHaveBeenCalledWith(
+      'Falló products.findAll',
+      expect.stringContaining('connection refused'),
+    );
+    logError.mockRestore();
+  });
+
+  it('also logs non-Error rejections', async () => {
+    const logError = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const findUnique = jest.fn().mockRejectedValue('timeout');
+    const repository = new PrismaProductRepository(prismaWith({ findUnique }));
+
+    const result = await repository.findById(row.id);
+
+    expect(result.isErr()).toBe(true);
+    expect(logError).toHaveBeenCalledWith('Falló products.findById', 'timeout');
+    logError.mockRestore();
   });
 });

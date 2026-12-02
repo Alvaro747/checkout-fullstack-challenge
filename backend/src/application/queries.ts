@@ -11,8 +11,8 @@ import type { ProductRepository } from '../domain/ports';
 export class GetProducts {
   constructor(private readonly products: ProductRepository) {}
 
-  execute(): ResultAsync<Product[], never> {
-    return ResultAsync.fromSafePromise(this.products.findAll());
+  execute(): ResultAsync<Product[], DomainError> {
+    return this.products.findAll();
   }
 }
 
@@ -20,10 +20,10 @@ export class GetProduct {
   constructor(private readonly products: ProductRepository) {}
 
   execute(productId: string): ResultAsync<Product, DomainError> {
-    return ResultAsync.fromSafePromise(
-      this.products.findById(productId),
-    ).andThen((product) =>
-      product ? ok(product) : err(productNotFound(productId)),
-    );
+    return this.products
+      .findById(productId) // Ok(Product | null) | PERSISTENCE_ERROR
+      .andThen((product) =>
+        product ? ok(product) : err(productNotFound(productId)),
+      ); // Ok(Product) | PRODUCT_NOT_FOUND
   }
 }

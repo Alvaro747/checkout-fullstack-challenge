@@ -35,6 +35,9 @@ export const toHttpException = (error: DomainError): HttpException => {
   switch (error.type) {
     case 'PRODUCT_NOT_FOUND':
       return apiError('PRODUCT_NOT_FOUND');
+    case 'PERSISTENCE_ERROR':
+      // El detalle ya quedó en el log del adaptador; al cliente solo le llega un 500 genérico.
+      return apiError('INTERNAL_ERROR');
   }
 };
 

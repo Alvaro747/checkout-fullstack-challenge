@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { okAsync } from 'neverthrow';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
@@ -20,8 +21,8 @@ const grinder: Product = {
 };
 
 const inMemoryProducts: ProductRepository = {
-  findAll: () => Promise.resolve([grinder]),
-  findById: (id) => Promise.resolve(id === grinder.id ? grinder : null),
+  findAll: () => okAsync([grinder]),
+  findById: (id) => okAsync(id === grinder.id ? grinder : null),
 };
 
 // App completa (módulos, guardas, filtros, pipes) con la BD reemplazada por dobles en memoria.
