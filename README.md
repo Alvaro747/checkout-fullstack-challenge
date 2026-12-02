@@ -32,6 +32,7 @@ SPA móvil para comprar un producto con tarjeta de crédito a través de una pas
 13. [Correr el proyecto localmente](#correr-el-proyecto-localmente)
 14. [Despliegue](#despliegue)
 15. [Estructura del repositorio](#estructura-del-repositorio)
+16. [Uso de IA](#uso-de-ia)
 
 El diseño completo (pantallas, sistema de diseño, estados, catálogo de errores y decisiones) está en [`docs/arquitectura.html`](docs/arquitectura.html): descárgalo y ábrelo en el navegador.
 
@@ -433,3 +434,32 @@ docs/                  arquitectura (HTML) y capturas
 ```
 
 El proyecto se construyó **por features, con un PR por etapa** (setup → productos → transacciones y pagos → infraestructura → frontend → ubicaciones) y commits pequeños que muestran el avance.
+
+---
+
+## Uso de IA
+
+Usé **Claude Code** (asistente de IA por CLI) como par de programación durante todo el proyecto.
+
+**Las decisiones fueron mías:**
+- el stack y la arquitectura;
+- las reglas de negocio: cuándo se descuenta el stock, las tarifas, el catálogo y que la cantidad la elija el cliente;
+- validar con `class-validator` en vez de `zod`;
+- trabajar con un PR por feature;
+- cuidar el costo en AWS;
+- y cambios como que departamento y ciudad se elijan de una lista oficial en vez de escribirse.
+
+**Para qué usé el asistente:**
+- **Explorar el sandbox** de la pasarela antes de diseñar, para entender su comportamiento real: respuestas lentas, errores 504 en HTML y tokens de aceptación de un solo uso.
+- **Implementar** backend, frontend e infraestructura en commits pequeños, con tests desde el primer día.
+- **Revisar el código** con criterios de seguridad (OWASP) y corregir cada hallazgo en el mismo PR.
+- **Probar de punta a punta:** compras reales contra el sandbox en Chrome, Firefox y WebKit, revisión de los logs de producción en busca de datos sensibles y Mozilla Observatory.
+
+**Cómo se verificó todo lo generado:**
+- lint, tipos y la suite de tests en cada commit;
+- cobertura mínima de 80 % en front y back;
+- CI en cada PR;
+- pruebas en el navegador real antes de cada merge.
+
+Varios bugs se encontraron así, antes de llegar a producción. Por ejemplo, los tokens de aceptación se cacheaban y la segunda compra fallaba, y el contenedor no podía leer el certificado de RDS.
+
