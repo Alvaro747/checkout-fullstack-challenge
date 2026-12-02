@@ -19,6 +19,51 @@ const DEFINITIONS = {
     message: 'El producto no existe o ya no está disponible.',
     when: 'El id no corresponde a ningún producto.',
   },
+  TRANSACTION_NOT_FOUND: {
+    status: HttpStatus.NOT_FOUND,
+    message: 'La transacción no existe.',
+    when: 'El id no corresponde a ninguna transacción (p. ej. un id viejo guardado en el navegador).',
+  },
+  CUSTOMER_NOT_FOUND: {
+    status: HttpStatus.NOT_FOUND,
+    message: 'El cliente no existe.',
+    when: 'El id no corresponde a ningún cliente.',
+  },
+  DELIVERY_NOT_FOUND: {
+    status: HttpStatus.NOT_FOUND,
+    message: 'La entrega no existe.',
+    when: 'El id no corresponde a ninguna entrega.',
+  },
+  OUT_OF_STOCK: {
+    status: HttpStatus.CONFLICT,
+    message: 'No hay unidades suficientes de este producto.',
+    when: 'La cantidad pedida supera el stock actual. Se valida al crear la transacción y otra vez antes de cobrar.',
+    exampleDetails: { available: 2, requested: 3 },
+  },
+  TRANSACTION_NOT_PENDING: {
+    status: HttpStatus.CONFLICT,
+    message: 'La transacción ya terminó y no se puede volver a pagar.',
+    when: 'Se intenta pagar una transacción con estado final (APPROVED, DECLINED, VOIDED o ERROR).',
+    exampleDetails: { status: 'APPROVED' },
+  },
+  PAYMENT_IN_PROGRESS: {
+    status: HttpStatus.CONFLICT,
+    message: 'El pago de esta transacción ya está en proceso.',
+    when: 'El cobro ya se había iniciado (doble clic, otra pestaña o reintento tras recargar). Nunca se cobra dos veces.',
+  },
+  PAYMENT_DATA_REJECTED: {
+    status: HttpStatus.UNPROCESSABLE_ENTITY,
+    message: 'La pasarela rechazó los datos del pago. Revisa tu tarjeta.',
+    when: 'La pasarela rechazó la solicitud antes de cobrar (token vencido o inválido). La transacción queda en ERROR, sin cargo.',
+    exampleDetails: {
+      gatewayMessages: ['payment_method.token: Formato inválido'],
+    },
+  },
+  PAYMENT_GATEWAY_UNAVAILABLE: {
+    status: HttpStatus.BAD_GATEWAY,
+    message: 'No pudimos conectar con el sistema de pagos. Inténtalo de nuevo.',
+    when: 'La pasarela no responde al pedir la configuración del checkout.',
+  },
   NOT_FOUND: {
     status: HttpStatus.NOT_FOUND,
     message: 'El recurso solicitado no existe.',
