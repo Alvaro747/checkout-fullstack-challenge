@@ -40,6 +40,13 @@ class ApiErrorDetail {
     description: 'Datos adicionales; solo aparece cuando aportan algo.',
   })
   details?: ErrorDetailsDoc;
+
+  @ApiProperty({
+    example: '3b1f6a52-9c1e-4d7b-8b5e-2f0c4a9d1e77',
+    description:
+      'Id de la petición (también en la cabecera X-Request-Id). Con él se encuentran en los logs todos los detalles.',
+  })
+  requestId!: string;
 }
 
 /** Solo para documentar en Swagger la forma única de los errores. */

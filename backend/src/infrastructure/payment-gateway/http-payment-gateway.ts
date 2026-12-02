@@ -105,13 +105,31 @@ export class HttpPaymentGateway implements PaymentGateway {
       timeoutMs: TIMEOUTS.charge,
     }).andThen((reply) => {
       if (reply.status === 400 || reply.status === 422) {
-        return errAsync(paymentDataRejected(validationMessages(reply.body)));
+        const gatewayMessages = validationMessages(reply.body);
+        this.logger.warn({
+          msg: 'La pasarela rechazó los datos del cobro',
+          event: 'gateway.charge_rejected',
+          reference: request.reference,
+          gatewayMessages,
+        });
+        return errAsync(paymentDataRejected(gatewayMessages));
       }
       const payment =
         reply.status >= 200 && reply.status < 300
           ? toPaymentResult(dataOf(reply.body))
           : null;
-      return payment ? okAsync(payment) : this.unavailable('charge', reply);
+      if (!payment) {
+        return this.unavailable('charge', reply);
+      }
+      this.logger.log({
+        msg: 'Cobro enviado',
+        event: 'gateway.charge',
+        reference: request.reference,
+        gatewayTransactionId: payment.gatewayTransactionId,
+        status: payment.status,
+        amountInCents: request.amountInCents,
+      });
+      return okAsync(payment);
     });
   }
 
@@ -171,6 +189,7 @@ export class HttpPaymentGateway implements PaymentGateway {
     path: string,
     options: { auth?: 'private'; body?: unknown; timeoutMs: number },
   ): ResultAsync<HttpReply, DomainError> {
+    const startedAt = this.now();
     const call = async (): Promise<HttpReply> => {
       const response = await fetch(`${this.settings.apiUrl}${path}`, {
         method,
@@ -191,13 +210,27 @@ export class HttpPaymentGateway implements PaymentGateway {
       } catch {
         body = null; // p. ej. la página HTML de un 504 de CloudFront
       }
+      // Solo operación, método, código y latencia: nunca la URL completa, el cuerpo ni las cabeceras.
+      this.logger.log({
+        msg: `Pasarela ${operation} → HTTP ${response.status}`,
+        event: 'gateway.response',
+        operation,
+        method,
+        status: response.status,
+        durationMs: this.now() - startedAt,
+      });
       return { status: response.status, body };
     };
 
     return ResultAsync.fromPromise(call(), (cause) => {
-      this.logger.warn(
-        `Pasarela sin respuesta en ${operation}: ${cause instanceof Error ? cause.message : String(cause)}`,
-      );
+      this.logger.warn({
+        msg: `Pasarela sin respuesta en ${operation}`,
+        event: 'gateway.unreachable',
+        operation,
+        method,
+        reason: cause instanceof Error ? cause.name : 'unknown',
+        durationMs: this.now() - startedAt,
+      });
       return paymentGatewayUnavailable();
     });
   }
@@ -207,9 +240,12 @@ export class HttpPaymentGateway implements PaymentGateway {
     operation: string,
     reply: HttpReply,
   ): ResultAsync<never, DomainError> {
-    this.logger.warn(
-      `Respuesta inesperada de la pasarela en ${operation}: HTTP ${reply.status}`,
-    );
+    this.logger.warn({
+      msg: `Respuesta inesperada de la pasarela en ${operation}`,
+      event: 'gateway.unexpected_response',
+      operation,
+      status: reply.status,
+    });
     return errAsync(paymentGatewayUnavailable());
   }
 }

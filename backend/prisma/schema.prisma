@@ -5,6 +5,8 @@ generator client {
   provider     = "prisma-client"
   output       = "../src/generated/prisma"
   moduleFormat = "cjs"
+  // Explícito: sin esto Prisma lo deduce del tsconfig y, si no lo encuentra (p. ej. en el build de Docker), usa .ts
+  importFileExtension = "js"
 }
 
 datasource db {

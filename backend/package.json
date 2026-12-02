@@ -24,7 +24,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "lint:check": "eslint \"{src,apps,libs,test}/**/*.ts\"",
-    "test:int": "DATABASE_URL=\"${DATABASE_URL_TEST:-postgresql://checkout:checkout@localhost:5432/checkout_test?schema=public}\" prisma migrate deploy && node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-int.json --runInBand"
+    "test:int": "DATABASE_URL=\"${DATABASE_URL_TEST:-postgresql://checkout:checkout@localhost:5432/checkout_test?schema=public}\" prisma migrate deploy && node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-int.json --runInBand",
+    "db:seed:reset": "prisma db seed -- --reset"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
@@ -38,7 +39,10 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "helmet": "^8.3.0",
+    "nestjs-pino": "^5.3.2",
     "neverthrow": "^8.2.0",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },
@@ -58,6 +62,7 @@
     "eslint-plugin-prettier": "^5.2.2",
     "globals": "^17.0.0",
     "jest": "^30.0.0",
+    "pino-pretty": "^13.2.0",
     "prettier": "^3.4.2",
     "prisma": "7.10.1",
     "source-map-support": "^0.5.21",
@@ -105,7 +110,10 @@
     "testEnvironment": "node",
     "moduleNameMapper": {
       "^(\\.{1,2}/.*)\\.js$": "$1"
-    }
+    },
+    "setupFiles": [
+      "<rootDir>/../test/unit-setup.ts"
+    ]
   },
   "overrides": {
     "effect": "3.22.5"

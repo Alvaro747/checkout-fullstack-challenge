@@ -1123,9 +1123,11 @@ WHERE id = :productId AND stock &gt;= :qty;</pre>
   "error": {
     "code": "OUT_OF_STOCK",
     "message": "Solo quedan 2 unidades de este producto.",
-    "details": { "available": 2, "requested": 3 }
+    "details": { "available": 2, "requested": 3 },
+    "requestId": "3b1f6a52-9c1e-4d7b-8b5e-2f0c4a9d1e77"
   }
-}</pre></div>
+}</pre>
+          <p class="note"><code>requestId</code> también llega en la cabecera <code>X-Request-Id</code>: con él se encuentra en los logs todo lo que pasó en esa petición.</p></div>
         <div class="card"><h3>Error de validación (varios campos)</h3>
 <pre class="code">HTTP/1.1 400 Bad Request
 {

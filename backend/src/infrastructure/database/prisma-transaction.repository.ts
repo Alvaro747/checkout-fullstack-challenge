@@ -46,7 +46,20 @@ export class PrismaTransactionRepository implements TransactionRepository {
         },
         include: withDelivery,
       }),
-    ).map(toTransaction);
+    )
+      .map(toTransaction)
+      .map((tx) => {
+        this.logger.log({
+          msg: 'Transacción creada',
+          event: 'transaction.created',
+          transactionId: tx.id,
+          reference: tx.reference,
+          productId: tx.productId,
+          quantity: tx.quantity,
+          totalAmountInCents: tx.totalAmountInCents,
+        });
+        return tx;
+      });
   }
 
   findById(id: string): ResultAsync<Transaction | null, DomainError> {
@@ -69,7 +82,23 @@ export class PrismaTransactionRepository implements TransactionRepository {
         where: { id, status: 'PENDING', paymentStartedAt: null },
         data: { paymentStartedAt: new Date() },
       }),
-    ).map(({ count }) => count === 1);
+    ).map(({ count }) => {
+      const started = count === 1;
+      if (started) {
+        this.logger.log({
+          msg: 'Cobro reservado',
+          event: 'transaction.payment_started',
+          transactionId: id,
+        });
+      } else {
+        this.logger.warn({
+          msg: 'Cobro ya iniciado por otra petición: no se cobra dos veces',
+          event: 'transaction.payment_already_started',
+          transactionId: id,
+        });
+      }
+      return started;
+    });
   }
 
   savePayment(
@@ -92,7 +121,18 @@ export class PrismaTransactionRepository implements TransactionRepository {
         },
         include: withDelivery,
       }),
-    ).map(toTransaction);
+    )
+      .map(toTransaction)
+      .map((tx) => {
+        this.logger.log({
+          msg: 'Cobro registrado en la pasarela',
+          event: 'transaction.payment_registered',
+          transactionId: tx.id,
+          reference: tx.reference,
+          gatewayTransactionId: tx.gatewayTransactionId,
+        });
+        return tx;
+      });
   }
 
   finalize(
@@ -114,10 +154,11 @@ export class PrismaTransactionRepository implements TransactionRepository {
           where: { id },
         });
         if (closed.count === 0) {
-          return db.transaction.findUniqueOrThrow({
+          const row = await db.transaction.findUniqueOrThrow({
             where: { id },
             include: withDelivery,
           });
+          return { row, closedNow: false, stockReserved: false };
         }
 
         // 2. Si se aprobó, descuenta el stock solo si alcanza (nunca queda negativo).
@@ -128,11 +169,6 @@ export class PrismaTransactionRepository implements TransactionRepository {
             data: { stock: { decrement: current.quantity } },
           });
           stockReserved = reserved.count === 1;
-          if (!stockReserved) {
-            this.logger.warn(
-              `Pago aprobado sin stock (${current.reference}): entrega ON_HOLD, requiere reembolso.`,
-            );
-          }
         }
 
         // 3. La entrega queda según el resultado.
@@ -142,12 +178,45 @@ export class PrismaTransactionRepository implements TransactionRepository {
           data: { status: outcome.status, statusReason: outcome.reason },
         });
 
-        return db.transaction.findUniqueOrThrow({
+        const row = await db.transaction.findUniqueOrThrow({
           where: { id },
           include: withDelivery,
         });
+        return { row, closedNow: true, stockReserved };
       }),
-    ).map(toTransaction);
+    ).map(({ row, closedNow, stockReserved }) => {
+      const tx = toTransaction(row);
+      // Se registra después del commit, para no anunciar un cierre que se revirtió.
+      if (!closedNow) {
+        this.logger.debug({
+          msg: 'La transacción ya estaba cerrada (cierre idempotente)',
+          event: 'transaction.already_final',
+          transactionId: tx.id,
+          reference: tx.reference,
+          status: tx.status,
+        });
+      } else if (status === 'APPROVED' && !stockReserved) {
+        this.logger.warn({
+          msg: 'Pago aprobado sin stock: entrega ON_HOLD, requiere reembolso',
+          event: 'transaction.paid_without_stock',
+          transactionId: tx.id,
+          reference: tx.reference,
+          quantity: tx.quantity,
+          productId: tx.productId,
+        });
+      } else {
+        this.logger.log({
+          msg: 'Transacción cerrada',
+          event: 'transaction.finalized',
+          transactionId: tx.id,
+          reference: tx.reference,
+          status,
+          deliveryStatus: tx.delivery.status,
+          stockReserved,
+        });
+      }
+      return tx;
+    });
   }
 }
 

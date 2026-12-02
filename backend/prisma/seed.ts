@@ -3,7 +3,9 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client';
 
 // Catálogo de la tienda de ejemplo. Precios en centavos de COP ($189.900 = 18_990_000).
-// Es idempotente: se puede correr varias veces (upsert por sku) y restaura el stock inicial.
+// Es idempotente y NO destructivo: solo crea los productos que falten, así correrlo en cada
+// despliegue nunca borra el efecto de las compras. Con --reset (npm run db:seed:reset)
+// restaura precios y stock iniciales; pensado solo para desarrollo local.
 const products = [
   {
     sku: 'MOL-CER-01',
@@ -56,15 +58,18 @@ async function main(): Promise<void> {
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
   });
+  const reset = process.argv.includes('--reset');
   try {
     for (const product of products) {
       await prisma.product.upsert({
         where: { sku: product.sku },
-        update: product,
+        update: reset ? product : {},
         create: product,
       });
     }
-    console.log(`Seed completo: ${products.length} productos.`);
+    console.log(
+      `Seed completo: ${products.length} productos${reset ? ' (stock restaurado)' : ''}.`,
+    );
   } finally {
     await prisma.$disconnect();
   }

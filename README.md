@@ -8,7 +8,12 @@ SPA móvil para comprar un producto pagándolo con tarjeta de crédito a través
 |---|---|
 | Backend (API) | ✅ Completo: productos, checkout, transacciones, clientes y entregas |
 | Frontend (SPA) | 🚧 En construcción |
-| Despliegue en AWS | 🚧 En construcción |
+| Despliegue en AWS | ✅ En línea (CloudFront + EC2 + RDS en `us-east-2`) |
+
+**En línea:**
+- Sitio: https://d2mwssdkhe0cnx.cloudfront.net (el frontend se publicará aquí; hoy muestra una página provisional)
+- API: https://d2mwssdkhe0cnx.cloudfront.net/api/v1
+- Swagger: https://d2mwssdkhe0cnx.cloudfront.net/api/docs
 
 El diseño completo (pantallas, sistema de diseño, estados, catálogo de errores y decisiones) está en [`docs/arquitectura.html`](docs/arquitectura.html): descárgalo y ábrelo en el navegador.
 
@@ -121,7 +126,7 @@ Prefijo `/api/v1`. Documentación interactiva en **Swagger: `/api/docs`**. El Op
 | **deliveries** | `GET /deliveries/:id` | Estado de la entrega |
 | — | `GET /health` | Estado de la API y de la base de datos |
 
-**Errores:** todos responden `{ "error": { "code", "message", "details?" } }`. El catálogo completo, con un ejemplo por código, está en Swagger. Un pago rechazado **no** es un error HTTP: es el estado `DECLINED` de la transacción.
+**Errores:** todos responden `{ "error": { "code", "message", "details?", "requestId" } }`. El catálogo completo, con un ejemplo por código, está en Swagger. Un pago rechazado **no** es un error HTTP: es el estado `DECLINED` de la transacción.
 
 ---
 
@@ -140,6 +145,22 @@ Prefijo `/api/v1`. Documentación interactiva en **Swagger: `/api/docs`**. El Op
 
 ---
 
+## Logs y trazabilidad
+
+- **Logs estructurados (pino):** JSON de una línea en producción, consultables por campo en CloudWatch Logs Insights; formato legible en desarrollo.
+- **Un `requestId` por petición:** se toma del `X-Request-Id` del cliente o del `X-Amz-Cf-Id` de CloudFront (o se genera), se devuelve en la cabecera `X-Request-Id` y en los errores, y aparece en **todos** los logs de esa petición.
+- **Log de acceso:** método, ruta, código y duración de cada petición; nunca cabeceras ni cuerpo.
+- **Eventos del pago** (con la referencia `TX-…`): `transaction.created`, `transaction.payment_started`, `gateway.response` (operación, código y latencia), `gateway.charge`, `transaction.payment_registered`, `transaction.finalized` y `transaction.paid_without_stock`.
+- **Sin datos sensibles:** los tokens de tarjeta y de aceptación, las llaves, las firmas, la cabecera `Authorization`, el email, el teléfono, el nombre y la dirección se redactan (`[REDACTED]`) aunque se intenten registrar. Hay tests que lo verifican, y una compra real contra el sandbox se revisó línea por línea.
+
+Ejemplo de consulta en CloudWatch Logs Insights:
+
+```
+fields @timestamp, msg, status, durationMs
+| filter reference = "TX-G3NRF7HR" or requestId = "3b1f6a52-…"
+| sort @timestamp asc
+```
+
 ## Seguridad
 
 - `helmet` (HSTS, CSP, `nosniff`, `X-Frame-Options`, sin `X-Powered-By`).
@@ -152,7 +173,7 @@ Prefijo `/api/v1`. Documentación interactiva en **Swagger: `/api/docs`**. El Op
 
 ## Desarrollo local
 
-Requisitos: Node 20 (`.nvmrc`) y Docker.
+Requisitos: Node 24 LTS (`.nvmrc`) y Docker.
 
 ```bash
 docker compose up -d                 # PostgreSQL en localhost:5432

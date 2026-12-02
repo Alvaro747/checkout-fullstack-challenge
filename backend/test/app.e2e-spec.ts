@@ -67,16 +67,6 @@ describe('API (e2e)', () => {
   let gateway: FakeGateway;
 
   beforeAll(async () => {
-    Object.assign(process.env, {
-      DATABASE_URL: 'postgresql://test:test@localhost:5432/test',
-      PAYMENT_API_URL: 'https://sandbox.example.com/v1',
-      PAYMENT_PUBLIC_KEY: 'pub_test',
-      PAYMENT_PRIVATE_KEY: 'prv_test',
-      PAYMENT_INTEGRITY_KEY: 'test_integrity',
-      BASE_FEE_IN_CENTS: '300000',
-      DELIVERY_FEE_IN_CENTS: '1000000',
-    });
-
     store = new InMemoryStore().withProducts(grinder);
     gateway = new FakeGateway();
 
@@ -199,6 +189,7 @@ describe('API (e2e)', () => {
             code: 'TRANSACTION_NOT_PENDING',
             message: 'La transacción ya terminó y no se puede volver a pagar.',
             details: { status: 'APPROVED' },
+            requestId: expect.any(String) as unknown,
           },
         }),
       );
@@ -247,15 +238,33 @@ describe('API (e2e)', () => {
     http()
       .get('/api/v1/products/123')
       .expect(400)
-      .expect({
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: 'Revisa los datos enviados.',
-          details: {
-            fields: [{ field: 'id', message: 'id debe ser un UUID v4.' }],
+      .expect((res) =>
+        expect(res.body).toEqual({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Revisa los datos enviados.',
+            details: {
+              fields: [{ field: 'id', message: 'id debe ser un UUID v4.' }],
+            },
+            requestId: expect.any(String) as unknown,
           },
-        },
-      }));
+        }),
+      ));
+
+  it('traces every request: X-Request-Id in the response and in the error body', async () => {
+    const res = await http()
+      .get('/api/v1/products/00000000-0000-4000-8000-000000000000')
+      .set('X-Request-Id', 'trace-e2e-0001')
+      .expect(404);
+
+    expect(res.headers['x-request-id']).toBe('trace-e2e-0001');
+    expect(res.body).toMatchObject({
+      error: { code: 'PRODUCT_NOT_FOUND', requestId: 'trace-e2e-0001' },
+    });
+
+    const generated = await http().get('/api/v1/products').expect(200);
+    expect(generated.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+  });
 
   it('GET /api/v1/products/:id responds PRODUCT_NOT_FOUND for an unknown id', () =>
     http()
