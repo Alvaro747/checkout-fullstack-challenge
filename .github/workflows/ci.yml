@@ -57,6 +57,32 @@ jobs:
           path: backend/coverage/lcov-report
           if-no-files-found: ignore
 
+  frontend:
+    name: Frontend · lint, tests y build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint:check
+      - name: Tests (cobertura mínima 80 %)
+        run: npm run test:cov
+      - run: npm run build
+      - name: Coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/lcov-report
+          if-no-files-found: ignore
+
   infra:
     name: Infra · tipos y tests de la plantilla
     runs-on: ubuntu-latest
