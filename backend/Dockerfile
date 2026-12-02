@@ -22,9 +22,12 @@ COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/src/generated ./src/generated
 COPY --from=build --chown=node:node /app/prisma ./prisma
 COPY --from=build --chown=node:node /app/package.json /app/prisma.config.ts ./
+# Certificados raíz de Amazon RDS: la conexión a PostgreSQL va cifrada y verifica el certificado del servidor.
+ADD --chown=node:node --chmod=444 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/certs/rds-global-bundle.pem
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD wget -qO- http://localhost:3000/api/v1/health || exit 1
 # Al arrancar: aplica migraciones pendientes, crea los productos que falten y levanta la API.
-CMD ["sh", "-c", "npx prisma migrate deploy && npx prisma db seed && node dist/main"]
+# El motor de migraciones de Prisma usa su propia sintaxis SSL; si hay MIGRATE_DATABASE_URL, la usa solo para migrar.
+CMD ["sh", "-c", "DATABASE_URL=\"${MIGRATE_DATABASE_URL:-$DATABASE_URL}\" npx prisma migrate deploy && npx prisma db seed && node dist/main"]
