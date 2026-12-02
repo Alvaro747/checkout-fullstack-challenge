@@ -18,8 +18,6 @@ import type { AppConfig } from '../config';
 
 /** Tiempos máximos de espera. El cobro queda por debajo de los 30 s del origen de CloudFront. */
 export const TIMEOUTS = { charge: 20_000, query: 8_000 };
-/** Los tokens de aceptación cambian poco: se cachean para no consultarlos en cada checkout. */
-export const ACCEPTANCE_TTL_MS = 10 * 60 * 1000;
 
 interface HttpReply {
   status: number;
@@ -44,8 +42,6 @@ const dataOf = (body: unknown): unknown =>
 export class HttpPaymentGateway implements PaymentGateway {
   private readonly logger = new Logger(HttpPaymentGateway.name);
   private readonly settings: AppConfig['payment'];
-  private acceptanceCache: { value: Acceptance; expiresAt: number } | null =
-    null;
 
   constructor(
     config: ConfigService<AppConfig, true>,
@@ -58,11 +54,15 @@ export class HttpPaymentGateway implements PaymentGateway {
     return this.settings.publicKey;
   }
 
+  cardTokenizationUrl(): string {
+    return `${this.settings.apiUrl}/tokens/cards`;
+  }
+
+  /**
+   * Tokens nuevos en cada llamada: son de un solo uso (la pasarela rechaza un token ya usado
+   * con «El token de aceptación ya fue usado»), así que no se pueden cachear ni compartir.
+   */
   getAcceptance(): ResultAsync<Acceptance, DomainError> {
-    const cached = this.acceptanceCache;
-    if (cached && cached.expiresAt > this.now()) {
-      return okAsync(cached.value);
-    }
     return this.request(
       'acceptance',
       'GET',
@@ -73,14 +73,9 @@ export class HttpPaymentGateway implements PaymentGateway {
     ).andThen((reply) => {
       const acceptance =
         reply.status === 200 ? toAcceptance(dataOf(reply.body)) : null;
-      if (!acceptance) {
-        return this.unavailable('acceptance', reply);
-      }
-      this.acceptanceCache = {
-        value: acceptance,
-        expiresAt: this.now() + ACCEPTANCE_TTL_MS,
-      };
-      return okAsync(acceptance);
+      return acceptance
+        ? okAsync(acceptance)
+        : this.unavailable('acceptance', reply);
     });
   }
 

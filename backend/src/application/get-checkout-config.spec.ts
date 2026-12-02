@@ -14,6 +14,7 @@ describe('GetCheckoutConfig', () => {
       currency: 'COP',
       fees: FEES,
       publicKey: 'pub_test_123',
+      cardTokenizationUrl: 'https://sandbox.example.com/v1/tokens/cards',
       acceptance: {
         acceptanceToken: 'acc_tok',
         acceptancePermalink: 'https://example.com/terminos.pdf',

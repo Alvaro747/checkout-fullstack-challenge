@@ -90,6 +90,13 @@ export class CheckoutConfigResponse {
   })
   publicKey!: string;
 
+  @ApiProperty({
+    example: 'https://sandbox.example.com/v1/tokens/cards',
+    description:
+      'Adónde envía el navegador la tarjeta para tokenizarla, con la llave pública. Así el número y el CVC nunca pasan por esta API.',
+  })
+  cardTokenizationUrl!: string;
+
   @ApiProperty({ type: AcceptanceResponse })
   acceptance!: AcceptanceResponse;
 

@@ -122,6 +122,7 @@ describe('API (e2e)', () => {
           currency: 'COP',
           fees: { baseFeeInCents: 300000, deliveryFeeInCents: 1000000 },
           publicKey: 'pub_test_123',
+          cardTokenizationUrl: 'https://sandbox.example.com/v1/tokens/cards',
         }),
       ));
 

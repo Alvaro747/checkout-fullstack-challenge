@@ -1083,7 +1083,7 @@ WHERE id = :productId AND stock &gt;= :qty;</pre>
           <tr><td><span class="m get">GET</span></td><td class="mono">/products</td><td>Lista los productos con su stock.</td><td class="codes">200</td></tr>
           <tr><td><span class="m get">GET</span></td><td class="mono">/products/:id</td><td>Detalle de un producto.</td><td class="codes">200 · 404</td></tr>
           <tr><td><span class="m get">GET</span></td><td class="mono">/products/:id/stock</td><td>Solo el stock disponible (recurso <b>stock</b> que pide el PDF).</td><td class="codes">200 · 404</td></tr>
-          <tr><td><span class="m get">GET</span></td><td class="mono">/checkout/config</td><td>Tarifas, llave pública, los dos tokens de aceptación y los links de los términos (en caché).</td><td class="codes">200 · 502</td></tr>
+          <tr><td><span class="m get">GET</span></td><td class="mono">/checkout/config</td><td>Tarifas, llave pública, los dos tokens de aceptación (nuevos en cada llamada: son de un solo uso) y los links de los términos.</td><td class="codes">200 · 502</td></tr>
           <tr><td><span class="m post">POST</span></td><td class="mono">/transactions</td><td>Valida el stock, registra al cliente (sin sobrescribir uno existente) y crea la transacción y la entrega en <b>PENDING</b>. Límite: 10 por minuto.</td><td class="codes">201 · 400 · 404 · 409</td></tr>
           <tr><td><span class="m post">POST</span></td><td class="mono">/transactions/:id/payment</td><td>Revalida el stock, reserva el cobro con un UPDATE condicional y lo envía con el token, las cuotas y la firma. Si la pasarela no responde, reconcilia por referencia. Límite: 10 por minuto.</td><td class="codes">202 · 400 · 404 · 409 · 422</td></tr>
           <tr><td><span class="m get">GET</span></td><td class="mono">/transactions/:id</td><td>Devuelve el estado. Si está PENDING, lo sincroniza con la pasarela y finaliza si ya hay resultado.</td><td class="codes">200 · 404</td></tr>
@@ -1391,12 +1391,15 @@ async create(@Body() dto: CreateTransactionDto) {
 ├── <span class="d">store/</span>
 │   ├── index.ts
 │   ├── productsSlice.ts
-│   └── checkoutSlice.ts
+│   ├── checkoutSlice.ts
+│   └── persistence.ts
 ├── <span class="d">pages/</span>
 │   ├── CatalogPage.tsx
 │   └── ProductPage.tsx
 ├── <span class="d">components/</span>
 │   ├── CardDeliveryModal.tsx
+│   ├── CardForm.tsx
+│   ├── DeliveryForm.tsx
 │   ├── SummaryBackdrop.tsx
 │   ├── ResultScreen.tsx
 │   └── ui/
@@ -1404,9 +1407,14 @@ async create(@Body() dto: CreateTransactionDto) {
 │   ├── api.ts
 │   └── cardTokenizer.ts
 ├── <span class="d">utils/</span>
-│   └── card.ts
+│   ├── card.ts
+│   ├── delivery.ts
+│   ├── money.ts
+│   └── polling.ts
 ├── <span class="d">styles/</span>
-│   └── tokens.css
+│   ├── tokens.css
+│   └── app.css
+├── types.ts
 ├── App.tsx
 └── main.tsx
 <span class="c"># *.test.tsx junto a cada archivo</span></pre>
@@ -1414,24 +1422,25 @@ async create(@Body() dto: CreateTransactionDto) {
           <div class="flux">
             <span>Componente</span>→<span>dispatch(acción)</span>→<span>thunk llama a services/</span>→<span>slice actualiza el estado</span>→<span>componente se vuelve a pintar</span>
           </div>
-          <p class="note">Ejemplo: en <code>SummaryBackdrop</code>, «Pagar» hace <code>dispatch(payTransaction())</code>. El thunk llama a <code>api.pay()</code>, el slice cambia <code>step</code> a <code>RESULT</code> y aparece <code>ResultScreen</code>, que inicia el polling.</p>
+          <p class="note">Ejemplo: en <code>SummaryBackdrop</code>, «Pagar» hace <code>dispatch(payOrder())</code>. El thunk pide tokens de aceptación nuevos, crea la transacción y llama a <code>api.payTransaction()</code>, el slice cambia <code>step</code> a <code>RESULT</code> y aparece <code>ResultScreen</code>, que inicia el polling.</p>
         </div>
       </div>
 
       <div class="tbl"><table>
         <thead><tr><th>Carpeta / archivo</th><th>Qué va ahí</th><th>Ejemplo concreto</th></tr></thead>
         <tbody>
-          <tr><td class="mono">store/index.ts</td><td>Crea el store y guarda o restaura lo no sensible en <code>localStorage</code>.</td><td>Al recargar, vuelve al mismo paso</td></tr>
+          <tr><td class="mono">store/index.ts</td><td>Crea el store y guarda cada cambio del checkout en <code>localStorage</code>.</td><td><code>createAppStore()</code></td></tr>
+          <tr><td class="mono">store/persistence.ts</td><td>Decide qué se guarda (nada sensible) y cómo se retoma tras recargar.</td><td><code>restore(saved)</code></td></tr>
           <tr><td class="mono">store/productsSlice.ts</td><td>Lista de productos y producto abierto, con su carga.</td><td><code>fetchProducts()</code>, <code>fetchProduct(id)</code></td></tr>
-          <tr><td class="mono">store/checkoutSlice.ts</td><td>Todo el checkout: paso, cantidad, cliente, entrega, marca y últimos 4 de la tarjeta, y la transacción.</td><td><code>createTransaction()</code>, <code>payTransaction()</code>, <code>pollStatus()</code></td></tr>
+          <tr><td class="mono">store/checkoutSlice.ts</td><td>Todo el checkout: paso, cantidad, cliente, entrega, marca y últimos 4 de la tarjeta, y la transacción.</td><td><code>openCheckout()</code>, <code>submitCard()</code>, <code>payOrder()</code>, <code>pollTransaction()</code></td></tr>
           <tr><td class="mono">pages/</td><td>Una por ruta. Arman la pantalla con componentes.</td><td><code>/</code> → CatalogPage · <code>/products/:id</code> → ProductPage</td></tr>
-          <tr><td class="mono">components/</td><td>Las piezas del checkout que se abren sobre el producto según <code>step</code>.</td><td>Modal (paso 2), Backdrop (paso 3), Resultado (paso 4)</td></tr>
-          <tr><td class="mono">components/ui/</td><td>Piezas reutilizables sin lógica de negocio.</td><td>Button, Input, QuantitySelector, CardBrandLogo</td></tr>
+          <tr><td class="mono">components/</td><td>Las piezas del checkout que se abren sobre el producto según <code>step</code>.</td><td>Modal con <code>CardForm</code> y <code>DeliveryForm</code>, Backdrop, Resultado</td></tr>
+          <tr><td class="mono">components/ui/</td><td>Piezas reutilizables sin lógica de negocio.</td><td>Button, TextField, QuantitySelector, CardBrandLogo, Banner, Toast</td></tr>
           <tr><td class="mono">services/api.ts</td><td>Las llamadas a tu backend. Lo único que sabe la URL de la API.</td><td><code>api.createTransaction(body)</code></td></tr>
-          <tr><td class="mono">services/cardTokenizer.ts</td><td>Envía la tarjeta a la pasarela con la llave pública y devuelve el token.</td><td><code>tokenize(card) → tok_…</code></td></tr>
-          <tr><td class="mono">utils/card.ts</td><td>Funciones puras, fáciles de testear al 100 %.</td><td><code>isValidLuhn()</code>, <code>detectBrand()</code>, <code>formatCardNumber()</code></td></tr>
+          <tr><td class="mono">services/cardTokenizer.ts</td><td>Envía la tarjeta a la pasarela con la llave pública y devuelve el token.</td><td><code>tokenizeCard(target, card) → tok_…</code></td></tr>
+          <tr><td class="mono">utils/card.ts</td><td>Funciones puras, fáciles de testear al 100 %.</td><td><code>isValidLuhn()</code>, <code>detectBrand()</code>, <code>validateDelivery()</code>, <code>formatCOP()</code></td></tr>
           <tr><td class="mono">styles/tokens.css</td><td>Los colores, tipografías y espacios del sistema de diseño.</td><td><code>--mint: #B0F2AE</code></td></tr>
-          <tr><td class="mono">App.tsx</td><td>Las 2 rutas.</td><td>React Router</td></tr>
+          <tr><td class="mono">App.tsx</td><td>Las 2 rutas; cualquier otra lleva al catálogo.</td><td>React Router 7</td></tr>
         </tbody>
       </table></div>
 
@@ -1449,7 +1458,7 @@ async create(@Body() dto: CreateTransactionDto) {
       <div class="cards">
         <div class="card"><div class="k"><span class="dot info"></span>Refresca en RESULT</div><p>Con un <code>transactionId</code> guardado, la app retoma el polling y muestra el estado real.</p></div>
         <div class="card"><div class="k"><span class="dot warn"></span>Refresca en SUMMARY</div><p>Como el token se perdió, vuelve al paso de la tarjeta con la entrega ya llena y <strong>solo pide de nuevo la tarjeta</strong>.</p></div>
-        <div class="card"><div class="k"><span class="dot ok"></span>Refresca en el modal</div><p>Se reabre en el mismo paso. Los campos de la tarjeta vuelven vacíos y los de la entrega, llenos.</p></div>
+        <div class="card"><div class="k"><span class="dot ok"></span>Refresca en el modal</div><p>Se reabre en el paso de la tarjeta (el token vivía solo en memoria), con la entrega ya llena. Si estaba en la entrega, avisa «Por seguridad, vuelve a ingresar los datos de tu tarjeta».</p></div>
       </div>
     </section>
 

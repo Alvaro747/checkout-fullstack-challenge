@@ -254,12 +254,33 @@ export class CheckoutStack extends Stack {
       },
     });
 
-    new s3deploy.BucketDeployment(this, 'SiteDeployment', {
-      sources: [s3deploy.Source.asset(siteSource(props.siteDirectory))],
+    // Dos subidas con caché distinto: los archivos con hash de Vite (/assets) no cambian nunca,
+    // y el resto (index.html, imágenes, favicon) se revalida en cada visita para que un despliegue
+    // nuevo se vea de inmediato y nadie quede con un index.html que apunte a assets viejos.
+    const site = s3deploy.Source.asset(siteSource(props.siteDirectory));
+    const hashedAssets = new s3deploy.BucketDeployment(this, 'SiteAssets', {
+      sources: [site],
       destinationBucket: siteBucket,
+      include: ['assets/*'],
+      exclude: ['*'],
+      prune: false,
+      cacheControl: [
+        s3deploy.CacheControl.setPublic(),
+        s3deploy.CacheControl.maxAge(Duration.days(365)),
+        s3deploy.CacheControl.immutable(),
+      ],
+    });
+    const pages = new s3deploy.BucketDeployment(this, 'SiteDeployment', {
+      sources: [site],
+      destinationBucket: siteBucket,
+      exclude: ['assets/*'],
+      prune: false,
+      cacheControl: [s3deploy.CacheControl.noCache()],
       distribution,
       distributionPaths: ['/*'],
     });
+    // El index.html nuevo se publica después de sus assets.
+    pages.node.addDependency(hashedAssets);
 
     // ---------- Salidas ----------
     new CfnOutput(this, 'SiteUrl', { value: `https://${distribution.distributionDomainName}` });

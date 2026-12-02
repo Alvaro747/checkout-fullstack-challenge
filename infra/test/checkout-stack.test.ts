@@ -164,8 +164,20 @@ describe('CheckoutStack', () => {
     template.hasResource('AWS::S3::Bucket', { DeletionPolicy: 'Delete' });
   });
 
-  it('publishes the SPA build when it exists', () => {
+  it('publishes the SPA: hashed assets cached for a year, pages always revalidated', () => {
     const withSite = synth(path.join(__dirname, '../placeholder'));
-    withSite.resourceCountIs('Custom::CDKBucketDeployment', 1);
+    withSite.resourceCountIs('Custom::CDKBucketDeployment', 2);
+    withSite.hasResourceProperties('Custom::CDKBucketDeployment', {
+      Include: ['assets/*'],
+      Exclude: ['*'],
+      Prune: false,
+      SystemMetadata: { 'cache-control': 'public, max-age=31536000, immutable' },
+    });
+    withSite.hasResourceProperties('Custom::CDKBucketDeployment', {
+      Exclude: ['assets/*'],
+      Prune: false,
+      SystemMetadata: { 'cache-control': 'no-cache' },
+      DistributionPaths: ['/*'],
+    });
   });
 });
