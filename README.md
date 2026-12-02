@@ -119,6 +119,7 @@ Prefijo `/api/v1`. Documentación interactiva en **Swagger: `/api/docs`**. El Op
 |---|---|---|
 | **stock** (productos) | `GET /products` · `GET /products/:id` · `GET /products/:id/stock` | Catálogo, detalle y solo el stock disponible |
 | — | `GET /checkout/config` | Tarifas, llave pública y tokens de aceptación |
+| — | `GET /locations` | Departamentos y municipios de Colombia (DIVIPOLA del DANE) |
 | **transactions** | `POST /transactions` → 201 | Crea la transacción en PENDING (montos calculados por el servidor) |
 | | `POST /transactions/:id/payment` → 202 | Envía el cobro con el token de la tarjeta |
 | | `GET /transactions/:id` | Estado (polling); cierra la transacción cuando hay resultado |
@@ -154,6 +155,7 @@ Prefijo `/api/v1`. Documentación interactiva en **Swagger: `/api/docs`**. El Op
 - **Sin cobros dobles:** el botón se bloquea mientras se envía, y si el cobro ya salió (doble clic, otra pestaña, recarga) solo consulta el estado.
 - **Cada error del catálogo tiene su respuesta en la UI:** stock agotado ajusta la cantidad, tarjeta rechazada vuelve al paso de la tarjeta, pasarela caída ofrece «Reintentar», 429 indica cuánto esperar. Los resultados siempre dicen si hubo cobro.
 - **Validación en vivo:** Luhn, VISA/MasterCard por BIN (con logo), vencimiento, CVC y los mismos formatos que valida el backend; los errores aparecen al salir del campo.
+- **Departamento y ciudad sin texto libre:** se eligen con buscadores accesibles (combobox ARIA) sobre la DIVIPOLA del DANE: 33 departamentos y 1.122 municipios. La búsqueda ignora tildes y mayúsculas y la ciudad se filtra por departamento. El backend rechaza cualquier par que no exista, así no entran datos mal escritos aunque se llame a la API directamente.
 - **Mobile first** (probado en 375 × 667 sin scroll horizontal), escritorio con catálogo de 3 columnas y modal centrado, botones de 44 px, foco atrapado en los diálogos, `aria-live` en el estado del pago y `prefers-reduced-motion`.
 - **Ilustraciones WebP propias** (menos de 10 KB cada una), generadas con `npm run images`.
 
@@ -235,11 +237,11 @@ npm run test:cov    # componentes, store y servicios con Testing Library (jsdom)
 
 | Proyecto | Tests | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|---|
-| **Backend** (unitarios) | 231 | **98,78 %** | **88,86 %** | **99,05 %** | **99,17 %** |
-| **Frontend** | 189 | **99,86 %** | **97,06 %** | **100 %** | **99,85 %** |
+| **Backend** (unitarios) | 238 | **98,84 %** | **89,31 %** | **99,09 %** | **99,2 %** |
+| **Frontend** | 208 | **99,88 %** | **97,28 %** | **100 %** | **99,87 %** |
 
 Además, en el backend:
-- **e2e:** 11 tests (compra completa, 409, 400 con todos los campos, rate limiting y `requestId`).
+- **e2e:** 13 tests (compra completa, 409, 400 con todos los campos, ciudad fuera de su departamento, `GET /locations`, rate limiting y `requestId`).
 - **Integración contra PostgreSQL:** 10 tests (reserva del cobro y cierre idempotente bajo concurrencia, stock nunca negativo, `CHECK`).
 
 La infraestructura tiene 11 tests sobre la plantilla de CDK. El flujo completo también se probó en un navegador real (375 × 667) contra el sandbox: compra aprobada, rechazada, «Intentar con otra tarjeta» y recargas a mitad del pago.

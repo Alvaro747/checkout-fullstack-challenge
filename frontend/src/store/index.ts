@@ -1,10 +1,11 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { useDispatch, useSelector } from 'react-redux';
 import checkout, { type CheckoutState } from './checkoutSlice';
+import locations from './locationsSlice';
 import products from './productsSlice';
 import { loadCheckout, saveCheckout } from './persistence';
 
-const rootReducer = combineReducers({ products, checkout });
+const rootReducer = combineReducers({ products, checkout, locations });
 
 export type RootState = ReturnType<typeof rootReducer>;
 

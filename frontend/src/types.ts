@@ -17,6 +17,13 @@ export interface Stock {
   available: boolean;
 }
 
+/** Departamento con sus municipios (DIVIPOLA del DANE, GET /locations). */
+export interface Department {
+  code: string;
+  name: string;
+  cities: { code: string; name: string }[];
+}
+
 export interface CheckoutConfig {
   currency: string;
   fees: { baseFeeInCents: number; deliveryFeeInCents: number };

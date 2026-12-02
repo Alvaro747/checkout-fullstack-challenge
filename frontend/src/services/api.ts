@@ -2,6 +2,7 @@ import type {
   AppError,
   CheckoutConfig,
   CreateTransactionBody,
+  Department,
   ErrorCode,
   PayTransactionBody,
   Product,
@@ -99,6 +100,7 @@ export const api = {
   getStock: (id: string) =>
     request<Stock>(`/products/${encodeURIComponent(id)}/stock`),
   getCheckoutConfig: () => request<CheckoutConfig>('/checkout/config'),
+  getLocations: () => request<Department[]>('/locations'),
   createTransaction: (body: CreateTransactionBody) =>
     post<Transaction>('/transactions', body),
   payTransaction: (id: string, body: PayTransactionBody) =>

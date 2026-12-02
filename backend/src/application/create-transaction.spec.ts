@@ -54,8 +54,8 @@ describe('CreateTransaction', () => {
       recipientName: 'Ana Gómez',
       phoneNumber: '3001234567',
       addressLine: 'Cl. 10 #5-20, apto 301',
-      city: 'Bogotá',
-      region: 'Cundinamarca',
+      city: 'Medellín',
+      region: 'Antioquia',
     });
   });
 

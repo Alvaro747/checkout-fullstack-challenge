@@ -40,8 +40,8 @@ const checkoutBody = (quantity = 1) => ({
   },
   delivery: {
     addressLine: 'Cl. 10 #5-20, apto 301',
-    city: 'Bogotá',
-    region: 'Cundinamarca',
+    city: 'Medellín',
+    region: 'Antioquia',
   },
 });
 
@@ -112,6 +112,38 @@ describe('API (e2e)', () => {
       .expect(200)
       .expect({ productId: grinder.id, stock: 3, available: true });
   });
+
+  it('GET /api/v1/locations lists the DIVIPOLA and can be cached', () =>
+    http()
+      .get('/api/v1/locations')
+      .expect(200)
+      .expect('Cache-Control', 'public, max-age=86400')
+      .expect((res) => {
+        const list = res.body as { name: string; cities: unknown[] }[];
+        expect(list).toHaveLength(33);
+        expect(list.find((d) => d.name === 'Antioquia')?.cities).toContainEqual(
+          { code: '05001', name: 'Medellín' },
+        );
+      }));
+
+  it('POST /api/v1/transactions rejects a city outside its department', () =>
+    http()
+      .post('/api/v1/transactions')
+      .send({
+        ...checkoutBody(),
+        delivery: { ...checkoutBody().delivery, city: 'Cali' },
+      })
+      .expect(400)
+      .expect((res) =>
+        expect(
+          (res.body as { error: { details: { fields: unknown[] } } }).error
+            .details.fields,
+        ).toContainEqual({
+          field: 'delivery.city',
+          message:
+            'city debe ser un municipio del departamento (ver GET /locations)',
+        }),
+      ));
 
   it('GET /api/v1/checkout/config', () =>
     http()

@@ -2,12 +2,22 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { api, ApiError } from '../services/api';
 import * as tokenizer from '../services/cardTokenizer';
-import { config, delivery, product, transaction } from '../test/fixtures';
+import {
+  config,
+  delivery,
+  departments,
+  product,
+  transaction,
+} from '../test/fixtures';
 import { renderWithStore } from '../test/render';
 import { EMPTY_DELIVERY } from '../utils/delivery';
 import { CardDeliveryModal } from './CardDeliveryModal';
 import { ResultScreen } from './ResultScreen';
 import { SummaryBackdrop } from './SummaryBackdrop';
+
+beforeEach(() => {
+  jest.spyOn(api, 'getLocations').mockResolvedValue(departments);
+});
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -231,8 +241,19 @@ describe('CardDeliveryModal · entrega', () => {
     );
     await user.type(screen.getByLabelText('Celular'), '3001234567');
     await user.type(screen.getByLabelText('Dirección'), 'Cl. 10 #5-20');
-    await user.type(screen.getByLabelText('Ciudad'), 'Bogotá');
-    await user.type(screen.getByLabelText('Departamento'), 'Cundinamarca');
+    const region = screen.getByRole('combobox', { name: 'Departamento' });
+    const city = screen.getByRole('combobox', { name: 'Ciudad' });
+    await waitFor(() => expect(region).toBeEnabled());
+    expect(city).toBeDisabled();
+    await user.click(region);
+    await user.click(screen.getByRole('option', { name: 'Antioquia' }));
+    expect(city).toBeEnabled();
+    await user.type(city, 'mede');
+    await user.click(screen.getByRole('option', { name: 'Medellín' }));
+    expect(store.getState().checkout.delivery).toMatchObject({
+      region: 'Antioquia',
+      city: 'Medellín',
+    });
     const [terms, data] = screen.getAllByRole('checkbox');
     await user.click(terms!);
     await user.click(terms!);
@@ -248,6 +269,49 @@ describe('CardDeliveryModal · entrega', () => {
     expect(submit).toBeEnabled();
     await user.click(submit);
     expect(store.getState().checkout.step).toBe('SUMMARY');
+  });
+
+  it('clears the city when the department changes, keeps it if it still applies', async () => {
+    const user = userEvent.setup();
+    const { store } = renderWithStore(<CardDeliveryModal />, {
+      checkout: { step: 'DELIVERY', config, delivery },
+    });
+    const region = screen.getByRole('combobox', { name: 'Departamento' });
+    await waitFor(() => expect(region).toBeEnabled());
+    await user.click(region);
+    await user.click(screen.getByRole('option', { name: 'Antioquia' }));
+    expect(store.getState().checkout.delivery.city).toBe('Medellín');
+    await user.click(region);
+    await user.click(screen.getByRole('option', { name: 'Valle del Cauca' }));
+    expect(store.getState().checkout.delivery).toMatchObject({
+      region: 'Valle del Cauca',
+      city: '',
+    });
+  });
+
+  it('offers Reintentar when the list of places cannot be loaded', async () => {
+    const user = userEvent.setup();
+    jest
+      .spyOn(api, 'getLocations')
+      .mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'x'))
+      .mockResolvedValueOnce(departments);
+    renderWithStore(<CardDeliveryModal />, {
+      checkout: { step: 'DELIVERY', config, delivery },
+    });
+    expect(
+      await screen.findByText(
+        'No pudimos cargar los departamentos y ciudades.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: 'Departamento' }),
+    ).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('combobox', { name: 'Departamento' }),
+      ).toBeEnabled(),
+    );
   });
 
   it('marks every field if incomplete data gets submitted', () => {
@@ -295,7 +359,7 @@ describe('SummaryBackdrop', () => {
     expect(screen.getByRole('dialog', { name: 'Resumen' })).toBeInTheDocument();
     expect(screen.getByText('Cantidad: 2')).toBeInTheDocument();
     expect(screen.getByText('VISA •••• 4242')).toBeInTheDocument();
-    expect(screen.getByText('Bogotá, Cundinamarca')).toBeInTheDocument();
+    expect(screen.getByText('Medellín, Antioquia')).toBeInTheDocument();
     expect(screen.getByText('$379.800')).toBeInTheDocument();
     expect(screen.getByText('$3.000')).toBeInTheDocument();
     expect(screen.getByText('$10.000')).toBeInTheDocument();

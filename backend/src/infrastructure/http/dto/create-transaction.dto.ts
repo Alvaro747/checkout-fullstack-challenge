@@ -14,12 +14,14 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import {
+  IsCityOfDepartment,
+  IsColombianDepartment,
+} from './location.validators';
 import { DigitsOnly, EmptyToNull, NormalizeEmail, Trim } from './transforms';
 
 /** Letras (con tildes y ñ), espacios, apóstrofes, puntos y guiones: "María José O'Neil". */
 const PERSON_NAME = /^[A-Za-zÀ-ÖØ-öø-ÿ' .-]+$/;
-/** Nombres de lugares: letras, espacios, puntos, guiones y paréntesis: "Bogotá D.C.". */
-const PLACE_NAME = /^[A-Za-zÀ-ÖØ-öø-ÿ' .()-]+$/;
 /** Celular colombiano: 10 dígitos que empiezan por 3. */
 const CO_MOBILE = /^3\d{9}$/;
 /** Código postal colombiano: 6 dígitos. */
@@ -72,23 +74,28 @@ export class DeliveryDto {
   })
   addressLine!: string;
 
-  @ApiProperty({ example: 'Bogotá', minLength: 2, maxLength: 60 })
+  @ApiProperty({
+    example: 'Medellín',
+    description:
+      'Municipio del departamento, escrito exactamente como en GET /locations (DIVIPOLA del DANE).',
+  })
   @Trim()
   @IsString({ message: 'city debe ser texto' })
-  @Length(2, 60, { message: 'city debe tener entre 2 y 60 caracteres' })
-  @Matches(PLACE_NAME, { message: 'city solo puede tener letras y espacios' })
+  @IsCityOfDepartment('region', {
+    message: 'city debe ser un municipio del departamento (ver GET /locations)',
+  })
   city!: string;
 
   @ApiProperty({
-    example: 'Cundinamarca',
-    description: 'Departamento.',
-    minLength: 2,
-    maxLength: 60,
+    example: 'Antioquia',
+    description:
+      'Departamento, escrito exactamente como en GET /locations (DIVIPOLA del DANE).',
   })
   @Trim()
   @IsString({ message: 'region debe ser texto' })
-  @Length(2, 60, { message: 'region debe tener entre 2 y 60 caracteres' })
-  @Matches(PLACE_NAME, { message: 'region solo puede tener letras y espacios' })
+  @IsColombianDepartment({
+    message: 'region debe ser un departamento de Colombia (ver GET /locations)',
+  })
   region!: string;
 
   @ApiPropertyOptional({

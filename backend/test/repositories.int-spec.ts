@@ -35,8 +35,8 @@ describe('Prisma repositories (PostgreSQL)', () => {
       recipientName: 'Ana Gómez',
       phoneNumber: '3001234567',
       addressLine: 'Cl. 10 #5-20',
-      city: 'Bogotá',
-      region: 'Cundinamarca',
+      city: 'Medellín',
+      region: 'Antioquia',
       postalCode: null,
     },
   });

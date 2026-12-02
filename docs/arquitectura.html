@@ -537,8 +537,8 @@ pre.code{margin:0;background:var(--surface-2);border-radius:8px;padding:12px;ove
                 </div>
                 <div class="a-f"><label>Dirección</label><div class="a-in focus">Cl. 10 #5-20, apto 301</div></div>
                 <div class="a-2">
-                  <div class="a-f"><label>Ciudad</label><div class="a-in">Bogotá</div></div>
-                  <div class="a-f"><label>Departamento</label><div class="a-in">Cundinamarca</div></div>
+                  <div class="a-f"><label>Departamento</label><div class="a-in">Antioquia ▾</div></div>
+                  <div class="a-f"><label>Ciudad</label><div class="a-in">Medellín ▾</div></div>
                 </div>
                 <div class="a-check"><span class="a-box on"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><span>Acepto el <u>reglamento de usuarios</u></span></div>
                 <div class="a-check"><span class="a-box on"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><span>Autorizo el <u>tratamiento de mis datos personales</u></span></div>
@@ -546,7 +546,7 @@ pre.code{margin:0;background:var(--surface-2);border-radius:8px;padding:12px;ove
               <div class="a-bar"><div class="a-btn">Ver resumen</div></div>
             </div>
           </div></div>
-          <figcaption><b>2b · Modal: entrega</b><span class="lay">flex column · grid 2 col en pares cortos</span>Teclados adecuados (<code>inputmode</code>) y <code>autocomplete</code> en cada campo. Las dos casillas corresponden a los dos tokens de aceptación de la pasarela y son obligatorias.</figcaption>
+          <figcaption><b>2b · Modal: entrega</b><span class="lay">flex column · grid 2 col en pares cortos</span>Teclados adecuados (<code>inputmode</code>) y <code>autocomplete</code> en cada campo. Departamento y ciudad son buscadores que solo aceptan valores de la DIVIPOLA; la ciudad se filtra por el departamento. Las dos casillas corresponden a los dos tokens de aceptación de la pasarela y son obligatorias.</figcaption>
         </figure>
 
         <!-- 4 RESUMEN BACKDROP -->
@@ -558,7 +558,7 @@ pre.code{margin:0;background:var(--surface-2);border-radius:8px;padding:12px;ove
               <div class="a-bl">
                 <div class="a-bli"><span class="ico"><svg viewBox="0 0 24 24"><use href="#p-grinder"/></svg></span><div>Molino manual cerámico<small>Cantidad: 1</small></div></div>
                 <div class="a-bli"><span class="ico"><svg viewBox="0 0 24 24"><use href="#i-card"/></svg></span><div>VISA •••• 4242<small>1 cuota</small></div></div>
-                <div class="a-bli"><span class="ico"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg></span><div>Cl. 10 #5-20, apto 301<small>Bogotá, Cundinamarca</small></div></div>
+                <div class="a-bli"><span class="ico"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg></span><div>Cl. 10 #5-20, apto 301<small>Medellín, Antioquia</small></div></div>
               </div>
               <div class="a-front">
                 <div class="a-handle"></div>
@@ -1084,6 +1084,7 @@ WHERE id = :productId AND stock &gt;= :qty;</pre>
           <tr><td><span class="m get">GET</span></td><td class="mono">/products/:id</td><td>Detalle de un producto.</td><td class="codes">200 · 404</td></tr>
           <tr><td><span class="m get">GET</span></td><td class="mono">/products/:id/stock</td><td>Solo el stock disponible (recurso <b>stock</b> que pide el PDF).</td><td class="codes">200 · 404</td></tr>
           <tr><td><span class="m get">GET</span></td><td class="mono">/checkout/config</td><td>Tarifas, llave pública, los dos tokens de aceptación (nuevos en cada llamada: son de un solo uso) y los links de los términos.</td><td class="codes">200 · 502</td></tr>
+          <tr><td><span class="m get">GET</span></td><td class="mono">/locations</td><td>Departamentos y municipios de Colombia (DIVIPOLA del DANE). El navegador la guarda un día.</td><td class="codes">200</td></tr>
           <tr><td><span class="m post">POST</span></td><td class="mono">/transactions</td><td>Valida el stock, registra al cliente (sin sobrescribir uno existente) y crea la transacción y la entrega en <b>PENDING</b>. Límite: 10 por minuto.</td><td class="codes">201 · 400 · 404 · 409</td></tr>
           <tr><td><span class="m post">POST</span></td><td class="mono">/transactions/:id/payment</td><td>Revalida el stock, reserva el cobro con un UPDATE condicional y lo envía con el token, las cuotas y la firma. Si la pasarela no responde, reconcilia por referencia. Límite: 10 por minuto.</td><td class="codes">202 · 400 · 404 · 409 · 422</td></tr>
           <tr><td><span class="m get">GET</span></td><td class="mono">/transactions/:id</td><td>Devuelve el estado. Si está PENDING, lo sincroniza con la pasarela y finaliza si ya hay resultado.</td><td class="codes">200 · 404</td></tr>
@@ -1096,6 +1097,7 @@ WHERE id = :productId AND stock &gt;= :qty;</pre>
             <li>El servidor calcula el monto. Si el front envía un precio, un monto o un número de tarjeta, la petición se <b>rechaza</b> (<code>forbidNonWhitelisted</code>).</li>
             <li>El cliente elige la cantidad: entero de 1 a 10 (DTO) y nunca mayor al stock (dominio: 409 con el stock disponible).</li>
             <li>Email en minúsculas, celular colombiano de 10 dígitos que empieza por 3, nombres sin caracteres extraños; se normalizan los espacios antes de validar.</li>
+            <li>Departamento y ciudad solo de la DIVIPOLA, escritos igual y con la ciudad dentro de su departamento. En el front se eligen con buscadores, sin texto libre.</li>
             <li>Las tarifas son fijas por compra y salen de variables de entorno: <code>BASE_FEE_IN_CENTS=300000</code> y <code>DELIVERY_FEE_IN_CENTS=1000000</code>.</li>
             <li>DTOs con <code>whitelist</code> y <code>forbidNonWhitelisted</code>.</li>
             <li>Un doble clic en «Pagar» no cobra dos veces: la transacción ya enviada responde 409 y el botón se deshabilita.</li>

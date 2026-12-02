@@ -33,6 +33,7 @@ import { PrismaCustomerRepository } from './infrastructure/database/prisma-custo
 import { PrismaDeliveryRepository } from './infrastructure/database/prisma-delivery.repository';
 import { PrismaProductRepository } from './infrastructure/database/prisma-product.repository';
 import { PrismaTransactionRepository } from './infrastructure/database/prisma-transaction.repository';
+import { LocationsController } from './infrastructure/http/locations.controller';
 import { CheckoutController } from './infrastructure/http/checkout.controller';
 import {
   CustomersController,
@@ -63,6 +64,7 @@ const fees = (config: Config) => config.get('fees', { infer: true });
     HealthController,
     ProductsController,
     CheckoutController,
+    LocationsController,
     TransactionsController,
     CustomersController,
     DeliveriesController,

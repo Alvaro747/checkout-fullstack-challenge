@@ -1,11 +1,15 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { deliveryChanged, deliverySubmitted } from '../store/checkoutSlice';
+import { fetchLocations } from '../store/locationsSlice';
 import { useAppDispatch, useAppSelector } from '../store';
 import {
+  citiesOf,
   validateDelivery,
   type DeliveryForm as DeliveryValues,
 } from '../utils/delivery';
+import { Banner } from './ui/Banner';
 import { Button } from './ui/Button';
+import { Combobox } from './ui/Combobox';
 import { TextField } from './ui/TextField';
 
 type Field = keyof DeliveryValues;
@@ -13,6 +17,7 @@ type Field = keyof DeliveryValues;
 /**
  * Paso 2 del modal. Estos datos sí se guardan (Redux + localStorage) para no perderlos al recargar.
  * Las dos casillas corresponden a los dos tokens de aceptación de la pasarela.
+ * Departamento y ciudad se eligen de la DIVIPOLA: no se aceptan textos libres.
  */
 export function DeliveryForm() {
   const dispatch = useAppDispatch();
@@ -20,9 +25,25 @@ export function DeliveryForm() {
   const acceptance = useAppSelector(
     (state) => state.checkout.config?.acceptance,
   );
+  const locations = useAppSelector((state) => state.locations);
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
 
-  const errors = validateDelivery(form);
+  useEffect(() => {
+    void dispatch(fetchLocations());
+  }, [dispatch]);
+
+  const { departments } = locations;
+  const departmentNames = useMemo(
+    () => departments.map((d) => d.name),
+    [departments],
+  );
+  const cities = useMemo(
+    () => citiesOf(departments, form.region),
+    [departments, form.region],
+  );
+  const loading = locations.status !== 'succeeded';
+
+  const errors = validateDelivery(form, departments);
   const valid = Object.keys(errors).length === 0;
   const show = (field: Field) => (touched[field] ? errors[field] : undefined);
   const update = (field: Field, value: string | boolean) =>
@@ -79,15 +100,50 @@ export function DeliveryForm() {
         placeholder: 'Cl. 10 #5-20, apto 301',
         maxLength: 120,
       })}
+      {locations.status === 'failed' && (
+        <Banner
+          action={{
+            label: 'Reintentar',
+            onClick: () => void dispatch(fetchLocations()),
+          }}
+        >
+          No pudimos cargar los departamentos y ciudades.
+        </Banner>
+      )}
       <div className="grid-2">
-        {text('city', 'Ciudad', {
-          autoComplete: 'address-level2',
-          maxLength: 60,
-        })}
-        {text('region', 'Departamento', {
-          autoComplete: 'address-level1',
-          maxLength: 60,
-        })}
+        <Combobox
+          label="Departamento"
+          name="region"
+          options={departmentNames}
+          value={form.region}
+          placeholder={loading ? 'Cargando…' : 'Busca o elige'}
+          disabled={loading}
+          onChange={(region) =>
+            // Otro departamento: la ciudad anterior ya no aplica.
+            dispatch(
+              deliveryChanged({
+                ...form,
+                region,
+                city: citiesOf(departments, region).includes(form.city)
+                  ? form.city
+                  : '',
+              }),
+            )
+          }
+          onBlur={blur('region')}
+          error={show('region')}
+        />
+        <Combobox
+          label="Ciudad"
+          name="city"
+          options={cities}
+          value={form.city}
+          placeholder={form.region ? 'Busca o elige' : 'Elige el departamento'}
+          disabled={loading || cities.length === 0}
+          onChange={(city) => update('city', city)}
+          onBlur={blur('city')}
+          error={show('city')}
+        />
       </div>
 
       <fieldset className="consents">
