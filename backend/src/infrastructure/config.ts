@@ -14,6 +14,7 @@ import {
 
 export interface AppConfig {
   port: number;
+  trustProxyHops: number;
   databaseUrl: string;
   payment: {
     apiUrl: string;
@@ -42,6 +43,14 @@ class EnvironmentVariables {
   @Min(1, { message: 'PORT debe estar entre 1 y 65535' })
   @Max(65535, { message: 'PORT debe estar entre 1 y 65535' })
   PORT: number = 3000;
+
+  /** Cantidad de proxies delante de la API (1 detrás de CloudFront). 0 en local. */
+  @IsOptional()
+  @ToNumber()
+  @IsInt({ message: 'TRUST_PROXY_HOPS debe ser un entero' })
+  @Min(0, { message: 'TRUST_PROXY_HOPS debe ser mayor o igual a 0' })
+  @Max(5, { message: 'TRUST_PROXY_HOPS debe ser menor o igual a 5' })
+  TRUST_PROXY_HOPS: number = 0;
 
   @IsNotEmpty(required('DATABASE_URL'))
   @Matches(/^postgres(ql)?:\/\//, {
@@ -110,6 +119,7 @@ export function validateEnv(env: Record<string, unknown>): AppConfig {
 
   return {
     port: vars.PORT ?? 3000,
+    trustProxyHops: vars.TRUST_PROXY_HOPS ?? 0,
     databaseUrl: vars.DATABASE_URL,
     payment: {
       apiUrl: vars.PAYMENT_API_URL.replace(/\/+$/, ''),

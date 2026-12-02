@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { HttpException } from '@nestjs/common';
 import { HealthController } from './health.controller';
 import type { PrismaService } from '../database/prisma.service';
 
@@ -22,8 +22,12 @@ describe('HealthController', () => {
       prismaWith(jest.fn().mockRejectedValue(new Error('connection refused'))),
     );
 
-    await expect(controller.check()).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
-    );
+    const error = await controller.check().catch((e: HttpException) => e);
+
+    expect(error).toBeInstanceOf(HttpException);
+    expect((error as HttpException).getStatus()).toBe(503);
+    expect((error as HttpException).getResponse()).toMatchObject({
+      error: { code: 'DATABASE_UNAVAILABLE' },
+    });
   });
 });

@@ -678,7 +678,7 @@ pre.code{margin:0;background:var(--surface-2);border-radius:8px;padding:12px;ove
       <p>Son los tokens y componentes que se implementan como variables CSS en <code>frontend/src/styles/tokens.css</code>. Todo el layout se arma con Grid (rejillas y formularios) y Flexbox (filas, barras y apilados), sin posiciones fijas salvo el modal, el backdrop y el toast.</p>
       <div class="ds">
         <div class="ds-panel"><h3>Color</h3>
-          <p class="note">Las 6 primeras vienen del manual de marca de la empresa evaluadora (versión 2025, págs. 18-20). El verde menta es el color preferente. El verde lima se usa solo en fondos de íconos e ilustraciones, como pide el manual. Los botones van en menta con texto negro (contraste ≈ 11:1).</p>
+          <p class="note">El verde menta es el color preferente (botones y marca). El verde lima se reserva para fondos de íconos e ilustraciones. Los botones van en menta con texto negro (contraste ≈ 11:1).</p>
           <div class="sw-grid">
             <div class="sw"><i style="background:#2c2a29"></i><b>Negro · ink</b><code>#2C2A29 · texto, capa trasera</code></div>
             <div class="sw"><i style="background:#fafafa"></i><b>Blanco · paper</b><code>#FAFAFA · fondo</code></div>
@@ -851,7 +851,7 @@ pre.code{margin:0;background:var(--surface-2);border-radius:8px;padding:12px;ove
       </table></div>
       <div class="cards">
         <div class="card"><div class="k"><span class="dot ok"></span>Firma de integridad</div><p><code>signature = SHA256(reference + amount_in_cents + currency + integrity_key)</code>. Se calcula solo en el backend; la llave de integridad nunca sale del servidor.</p></div>
-        <div class="card"><div class="k"><span class="dot info"></span>Variables de entorno</div><p><code>PAYMENT_API_URL</code>, <code>PAYMENT_PUBLIC_KEY</code>, <code>PAYMENT_PRIVATE_KEY</code>, <code>PAYMENT_INTEGRITY_KEY</code>, <code>BASE_FEE_IN_CENTS</code>, <code>DELIVERY_FEE_IN_CENTS</code>, <code>DATABASE_URL</code>. Las URLs y las llaves van fuera del código.</p></div>
+        <div class="card"><div class="k"><span class="dot info"></span>Variables de entorno</div><p><code>PAYMENT_API_URL</code>, <code>PAYMENT_PUBLIC_KEY</code>, <code>PAYMENT_PRIVATE_KEY</code>, <code>PAYMENT_INTEGRITY_KEY</code>, <code>BASE_FEE_IN_CENTS</code>, <code>DELIVERY_FEE_IN_CENTS</code>, <code>DATABASE_URL</code>, <code>TRUST_PROXY_HOPS</code> (1 detrás de CloudFront, para que el rate limiting use la IP real del cliente). Las URLs y las llaves van fuera del código.</p></div>
       </div>
     </section>
 
@@ -1154,7 +1154,7 @@ WHERE id = :productId AND stock &gt;= :qty;</pre>
           <tr><td class="mono"><b>PAYMENT_IN_PROGRESS</b></td><td class="codes">409</td><td class="mono">POST …/:id/payment</td><td>El cobro ya se envió a la pasarela (doble clic, o reintento después de recargar).</td><td class="mono">status</td><td>Sigue con el polling en la pantalla «En proceso».</td></tr>
           <tr><td class="mono"><b>PAYMENT_DATA_REJECTED</b></td><td class="codes">422</td><td class="mono">POST …/:id/payment</td><td>La pasarela rechazó la solicitud antes de cobrar: token de tarjeta vencido o inválido, o tokens de aceptación inválidos. La transacción pasa a ERROR.</td><td class="mono">gatewayMessages</td><td>«Revisa los datos de tu tarjeta» y vuelve al paso de la tarjeta. Reintentar crea una transacción nueva.</td></tr>
           <tr><td class="mono"><b>PAYMENT_GATEWAY_UNAVAILABLE</b></td><td class="codes">502</td><td class="mono">GET /checkout/config</td><td>La pasarela no responde y no se pueden obtener los tokens de aceptación.</td><td>—</td><td>«No pudimos conectar con el sistema de pagos» y un botón «Reintentar». No se abre el modal.</td></tr>
-          <tr><td class="mono"><b>TOO_MANY_REQUESTS</b></td><td class="codes">429</td><td class="mono">Todos</td><td>Se superó el límite del rate limiting.</td><td class="mono">retryAfter</td><td>«Demasiados intentos, espera un momento» y reintenta pasado <code>retryAfter</code>.</td></tr>
+          <tr><td class="mono"><b>TOO_MANY_REQUESTS</b></td><td class="codes">429</td><td class="mono">Todos</td><td>Se superó el límite del rate limiting.</td><td>— (cabecera <code>Retry-After</code>)</td><td>«Demasiados intentos, espera un momento» y reintenta cuando indique la cabecera <code>Retry-After</code>.</td></tr>
           <tr><td class="mono"><b>NOT_FOUND</b></td><td class="codes">404</td><td class="mono">Cualquier ruta</td><td>La ruta no existe.</td><td>—</td><td>Mensaje genérico.</td></tr>
           <tr><td class="mono"><b>INTERNAL_ERROR</b></td><td class="codes">500</td><td class="mono">Todos</td><td>Error inesperado. El detalle técnico va solo al log, nunca a la respuesta (OWASP).</td><td>—</td><td>«Algo salió mal, intenta de nuevo». Los datos del formulario se conservan.</td></tr>
         </tbody>
@@ -1177,7 +1177,8 @@ WHERE id = :productId AND stock &gt;= :qty;</pre>
         <div class="card"><p>Los errores de negocio viven en <code>domain/errors.ts</code> como datos y viajan por el riel rojo de ROP. Una sola función, <code>toHttpException()</code>, les asigna el código HTTP. Los de validación los genera el <code>ValidationPipe</code> de Nest, y un filtro global da el mismo formato a todos, incluidos 404, 429 y 500.</p></div>
 <pre class="code">// domain/errors.ts
 export type DomainError =
-  | { type: 'PRODUCT_NOT_FOUND' }
+  | { type: 'PRODUCT_NOT_FOUND'; productId: string }
+  | { type: 'PERSISTENCE_ERROR'; operation: string }  // fallo de BD → 500 INTERNAL_ERROR
   | { type: 'TRANSACTION_NOT_FOUND' }
   | { type: 'OUT_OF_STOCK'; available: number; requested: number }
   | { type: 'TRANSACTION_NOT_PENDING'; status: TxStatus }
@@ -1185,8 +1186,9 @@ export type DomainError =
   | { type: 'PAYMENT_DATA_REJECTED'; gatewayMessages: string[] }
   | { type: 'PAYMENT_GATEWAY_UNAVAILABLE' };
 
-// infrastructure/http/to-http-exception.ts
-const STATUS = { PRODUCT_NOT_FOUND: 404, OUT_OF_STOCK: 409, … };</pre>
+// infrastructure/http/errors.ts: un switch exhaustivo, con estado y mensaje tomados de error-catalog.ts
+case 'PRODUCT_NOT_FOUND': return apiError('PRODUCT_NOT_FOUND');   // 404
+case 'PERSISTENCE_ERROR': return apiError('INTERNAL_ERROR');      // 500</pre>
       </div>
     </section>
 
@@ -1243,7 +1245,7 @@ const STATUS = { PRODUCT_NOT_FOUND: 404, OUT_OF_STOCK: 409, … };</pre>
 │   │   └── get-transaction-status.ts
 │   ├── <span class="d">infrastructure/</span>
 │   │   ├── config.ts
-│   │   ├── http/
+│   │   ├── http/             <span class="c"># controllers, dto/, errors.ts, validation.ts, filtro, app-setup.ts</span>
 │   │   ├── database/
 │   │   └── payment-gateway/
 │   ├── app.module.ts
@@ -1273,7 +1275,7 @@ const STATUS = { PRODUCT_NOT_FOUND: 404, OUT_OF_STOCK: 409, … };</pre>
           <tr><td class="mono">application/create-transaction.ts</td><td>Valida, verifica el stock, calcula montos y guarda PENDING.</td><td>Devuelve <code>Ok(tx)</code> o <code>Err(OutOfStock)</code></td></tr>
           <tr><td class="mono">application/pay-transaction.ts</td><td>Revalida el stock y envía el cobro a la pasarela.</td><td>Maneja el 504: busca por <code>reference</code></td></tr>
           <tr><td class="mono">application/get-transaction-status.ts</td><td>Consulta la pasarela y, si ya hay resultado, finaliza (estado, stock y entrega).</td><td>Lo llama el polling del front</td></tr>
-          <tr><td class="mono">infrastructure/http/</td><td>Controllers y DTOs. Traducen HTTP ↔ caso de uso.</td><td><code>TransactionsController</code>, <code>CreateTransactionDto</code></td></tr>
+          <tr><td class="mono">infrastructure/http/</td><td>Controllers y DTOs (traducen HTTP ↔ caso de uso), <code>errors.ts</code> (DomainError → HTTP), <code>validation.ts</code>, el filtro global de errores y <code>app-setup.ts</code> (prefijo, helmet, validación, Swagger).</td><td><code>TransactionsController</code>, <code>CreateTransactionDto</code></td></tr>
           <tr><td class="mono">infrastructure/database/</td><td>Implementan los puertos de repositorio con Prisma.</td><td><code>PrismaTransactionRepository</code></td></tr>
           <tr><td class="mono">infrastructure/payment-gateway/</td><td>Implementa <code>PaymentGateway</code> con fetch: firma SHA256, llaves y timeouts.</td><td><code>HttpPaymentGateway</code></td></tr>
           <tr><td class="mono">infrastructure/config.ts</td><td>Valida las variables de entorno al arrancar; si falta alguna, la API no inicia y dice cuál.</td><td><code>validateEnv(process.env)</code></td></tr>
@@ -1302,8 +1304,8 @@ const STATUS = { PRODUCT_NOT_FOUND: 404, OUT_OF_STOCK: 409, … };</pre>
           <path class="s-track-ok" d="M10 70 H800" marker-end="url(#ar-ok)"/>
           <path class="s-track-bad" d="M120 160 H800" marker-end="url(#ar-bad)"/>
           <g text-anchor="middle">
-            <rect class="s-box" x="20" y="50" width="130" height="40" rx="8"/><text class="t" x="85" y="75">validar input</text>
-            <rect class="s-box" x="180" y="50" width="130" height="40" rx="8"/><text class="t" x="245" y="75">cargar producto</text>
+            <rect class="s-box" x="20" y="50" width="130" height="40" rx="8"/><text class="t" x="85" y="75">buscar producto</text>
+            <rect class="s-box" x="180" y="50" width="130" height="40" rx="8"/><text class="t" x="245" y="75">¿existe?</text>
             <rect class="s-box" x="340" y="50" width="130" height="40" rx="8"/><text class="t" x="405" y="75">verificar stock</text>
             <rect class="s-box" x="500" y="50" width="130" height="40" rx="8"/><text class="t" x="565" y="75">calcular montos</text>
             <rect class="s-box" x="660" y="50" width="130" height="40" rx="8"/><text class="t" x="725" y="75">guardar PENDING</text>
@@ -1315,13 +1317,13 @@ const STATUS = { PRODUCT_NOT_FOUND: 404, OUT_OF_STOCK: 409, … };</pre>
           <text class="tbad" x="812" y="154">Err</text>
           <text class="ts" x="565" y="118" text-anchor="middle">(no puede fallar)</text>
           <g class="tmm" text-anchor="middle">
-            <text x="135" y="186">InvalidInput</text><text x="135" y="202" class="tbad" style="font-size:11px">400</text>
-            <text x="295" y="186">ProductNotFound</text><text x="295" y="202" class="tbad" style="font-size:11px">404</text>
-            <text x="455" y="186">OutOfStock</text><text x="455" y="202" class="tbad" style="font-size:11px">409</text>
-            <text x="775" y="186">PersistenceError</text><text x="775" y="202" class="tbad" style="font-size:11px">500</text>
+            <text x="135" y="186">PERSISTENCE_ERROR</text><text x="135" y="202" class="tbad" style="font-size:11px">500</text>
+            <text x="295" y="186">PRODUCT_NOT_FOUND</text><text x="295" y="202" class="tbad" style="font-size:11px">404</text>
+            <text x="455" y="186">OUT_OF_STOCK</text><text x="455" y="202" class="tbad" style="font-size:11px">409</text>
+            <text x="775" y="186">PERSISTENCE_ERROR</text><text x="775" y="202" class="tbad" style="font-size:11px">500</text>
           </g>
         </svg>
-        <figcaption>Ejemplo: si el producto no existe, «verificar stock», «calcular montos» y «guardar» ni se ejecutan. El error <code>ProductNotFound</code> viaja por el riel rojo hasta el controller, que responde 404.</figcaption>
+        <figcaption>Ejemplo: si el producto no existe, «verificar stock», «calcular montos» y «guardar» ni se ejecutan. El error <code>PRODUCT_NOT_FOUND</code> viaja por el riel rojo hasta el controller, que responde 404. Si la base de datos falla, el repositorio devuelve <code>PERSISTENCE_ERROR</code> por el mismo riel, en vez de lanzar una excepción. El <b>formato</b> de los datos (email, cantidad entera…) ya llega validado por el DTO antes de entrar al caso de uso; si es inválido, se responde 400 sin ejecutar ningún paso.</figcaption>
       </figure>
 
       <h3>El mismo caso de uso, sin ROP y con ROP</h3>
@@ -1339,15 +1341,17 @@ const STATUS = { PRODUCT_NOT_FOUND: 404, OUT_OF_STOCK: 409, … };</pre>
           <p>El caso de uso conoce HTTP (las excepciones de Nest), y la firma no dice qué errores puede producir. Hay que leer todo el código para saberlo.</p></div>
         <div class="card"><div class="k"><span class="dot ok"></span>Con ROP (neverthrow)</div>
 <pre class="code">execute(input): ResultAsync&lt;Transaction, DomainError&gt; {
-  return validateInput(input)                 // Ok | InvalidInput
-    .asyncAndThen((i) =&gt; this.products.findById(i.productId))
-                                              // Ok | ProductNotFound
+  return this.products
+    .findById(input.productId)          // Ok(Product | null) | PERSISTENCE_ERROR
+    .andThen((p) =&gt; (p ? ok(p) : err(productNotFound(input.productId))))
+                                        // Ok(Product) | PRODUCT_NOT_FOUND
     .andThen((p) =&gt; ensureStock(p, input.quantity))
-                                              // Ok | OutOfStock
-    .map((p) =&gt; calculateAmounts(p, input.quantity))
-    .andThen((a) =&gt; this.transactions.create({ ...input, ...a }));
+                                        // Ok(Product) | OUT_OF_STOCK
+    .map((p) =&gt; calculateAmounts(p, input.quantity, this.fees))
+    .andThen((amounts) =&gt; this.transactions.create({ ...input, ...amounts }));
+                                        // Ok(Transaction) | PERSISTENCE_ERROR
 }</pre>
-          <p>Se lee de arriba abajo como la lista de pasos del negocio. Los errores posibles están en el tipo (<code>DomainError</code>) y el dominio no sabe nada de HTTP.</p></div>
+          <p>Se lee de arriba abajo como la lista de pasos del negocio. Los errores posibles están en el tipo (<code>DomainError</code>) y el dominio no sabe nada de HTTP. Los repositorios devuelven <code>ResultAsync</code>, así que un fallo de la base de datos también es un valor y no una excepción. <code>GetProduct</code>, ya implementado en <code>application/queries.ts</code>, usa exactamente los dos primeros pasos.</p></div>
       </div>
 
       <div class="stack">
@@ -1421,7 +1425,7 @@ async create(@Body() dto: CreateTransactionDto) {
           <tr><td class="mono">services/api.ts</td><td>Las llamadas a tu backend. Lo único que sabe la URL de la API.</td><td><code>api.createTransaction(body)</code></td></tr>
           <tr><td class="mono">services/cardTokenizer.ts</td><td>Envía la tarjeta a la pasarela con la llave pública y devuelve el token.</td><td><code>tokenize(card) → tok_…</code></td></tr>
           <tr><td class="mono">utils/card.ts</td><td>Funciones puras, fáciles de testear al 100 %.</td><td><code>isValidLuhn()</code>, <code>detectBrand()</code>, <code>formatCardNumber()</code></td></tr>
-          <tr><td class="mono">styles/tokens.css</td><td>Los colores, tipografías y espacios del sistema de diseño.</td><td><code>--accent: #2A45D8</code></td></tr>
+          <tr><td class="mono">styles/tokens.css</td><td>Los colores, tipografías y espacios del sistema de diseño.</td><td><code>--mint: #B0F2AE</code></td></tr>
           <tr><td class="mono">App.tsx</td><td>Las 2 rutas.</td><td>React Router</td></tr>
         </tbody>
       </table></div>
