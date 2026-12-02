@@ -93,7 +93,7 @@ erDiagram
   }
   deliveries {
     uuid id PK
-    uuid transaction_id FK,UK
+    uuid transaction_id FK, UK
     string recipient_name
     string address_line
     string city
