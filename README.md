@@ -168,7 +168,7 @@ fields @timestamp, msg, status, durationMs
 
 ## Desarrollo local
 
-Requisitos: Node 20 (`.nvmrc`) y Docker.
+Requisitos: Node 24 LTS (`.nvmrc`) y Docker.
 
 ```bash
 docker compose up -d                 # PostgreSQL en localhost:5432

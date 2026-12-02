@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---------- Build ----------
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 # prisma.config.ts exige DATABASE_URL incluso para generar el cliente; en el build basta un valor ficticio.
 ENV DATABASE_URL=postgresql://build:build@localhost:5432/build
@@ -13,7 +13,7 @@ COPY src ./src
 RUN npm run build
 
 # ---------- Runtime ----------
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 # Se conserva el CLI de Prisma (migraciones) y tsx (seed): se ejecutan al arrancar el contenedor.
