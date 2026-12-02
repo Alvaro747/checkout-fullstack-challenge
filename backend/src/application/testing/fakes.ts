@@ -279,8 +279,8 @@ export const aCheckout = (productId: string, quantity = 1) => ({
   },
   delivery: {
     addressLine: 'Cl. 10 #5-20, apto 301',
-    city: 'Bogotá',
-    region: 'Cundinamarca',
+    city: 'Medellín',
+    region: 'Antioquia',
     postalCode: null,
   },
 });

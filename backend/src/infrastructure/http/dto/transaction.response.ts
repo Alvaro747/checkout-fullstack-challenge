@@ -76,10 +76,10 @@ export class DeliveryResponse {
   @ApiProperty({ example: 'Cl. 10 #5-20, apto 301' })
   addressLine!: string;
 
-  @ApiProperty({ example: 'Bogotá' })
+  @ApiProperty({ example: 'Medellín' })
   city!: string;
 
-  @ApiProperty({ example: 'Cundinamarca' })
+  @ApiProperty({ example: 'Antioquia' })
   region!: string;
 
   @ApiProperty({ nullable: true, type: String, example: '110111' })

@@ -26,8 +26,8 @@ const validCheckout = () => ({
   },
   delivery: {
     addressLine: 'Cl. 10 #5-20, apto 301',
-    city: 'Bogotá',
-    region: 'Cundinamarca',
+    city: 'Medellín',
+    region: 'Antioquia',
   },
 });
 
@@ -43,7 +43,7 @@ describe('CreateTransactionDto', () => {
       fullName: '  María   José  ',
       phoneNumber: '300 123-4567',
     };
-    body.delivery.city = ' Bogotá  D.C. ';
+    body.delivery.city = ' Medellín ';
 
     const { instance, errors } = check(CreateTransactionDto, body);
 
@@ -53,7 +53,7 @@ describe('CreateTransactionDto', () => {
       fullName: 'María José',
       phoneNumber: '3001234567',
     });
-    expect(instance.delivery.city).toBe('Bogotá D.C.');
+    expect(instance.delivery.city).toBe('Medellín');
   });
 
   it('treats an empty postal code as absent and validates a present one', () => {
@@ -118,9 +118,22 @@ describe('CreateTransactionDto', () => {
 
   it.each([
     ['addressLine', 'Cl 1', 'addressLine debe tener entre 5 y 120 caracteres'],
-    ['city', 'B', 'city debe tener entre 2 y 60 caracteres'],
-    ['city', 'Bogotá 123', 'city solo puede tener letras y espacios'],
-    ['region', 'X', 'region debe tener entre 2 y 60 caracteres'],
+    [
+      'city',
+      'Medellin',
+      'city debe ser un municipio del departamento (ver GET /locations)',
+    ],
+    [
+      'city',
+      'Bogotá, D.C.',
+      'city debe ser un municipio del departamento (ver GET /locations)',
+    ],
+    ['city', 42, 'city debe ser texto'],
+    [
+      'region',
+      'Cundinamrca',
+      'region debe ser un departamento de Colombia (ver GET /locations)',
+    ],
   ])('rejects delivery.%s = %j', (field, value, message) => {
     const body = validCheckout();
     Object.assign(body.delivery, { [field]: value });
@@ -129,6 +142,23 @@ describe('CreateTransactionDto', () => {
       field: `delivery.${field}`,
       message,
     });
+  });
+
+  it('accepts any municipality of the DIVIPOLA with its department', () => {
+    const body = validCheckout();
+    body.delivery = {
+      ...body.delivery,
+      city: 'Bogotá, D.C.',
+      region: 'Bogotá, D.C.',
+    };
+    expect(check(CreateTransactionDto, body).errors).toEqual([]);
+
+    body.delivery = {
+      ...body.delivery,
+      city: 'Piendamó - Tunía',
+      region: 'Cauca',
+    };
+    expect(check(CreateTransactionDto, body).errors).toEqual([]);
   });
 
   it('requires customer and delivery', () => {

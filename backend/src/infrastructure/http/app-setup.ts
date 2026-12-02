@@ -80,6 +80,10 @@ export function configureApp(
       .addTag('Productos', 'Catálogo de la tienda y stock disponible.')
       .addTag('Checkout', 'Configuración que el front necesita antes de pagar.')
       .addTag(
+        'Ubicaciones',
+        'Departamentos y municipios de Colombia válidos para la entrega.',
+      )
+      .addTag(
         'Transacciones',
         'Crear, pagar y consultar el estado. Escrituras con límite de 10 solicitudes por minuto.',
       )
