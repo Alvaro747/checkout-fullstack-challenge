@@ -32,6 +32,35 @@ describe('validateEnv', () => {
     expect(validateEnv(env).port).toBe(3000);
   });
 
+  it('defaults PORT to 3000 when it is empty', () => {
+    expect(validateEnv({ ...validEnv, PORT: '' }).port).toBe(3000);
+  });
+
+  it('rejects an out-of-range PORT', () => {
+    expect(() => validateEnv({ ...validEnv, PORT: '70000' })).toThrow(
+      'PORT debe estar entre 1 y 65535',
+    );
+  });
+
+  it('treats an empty fee as missing instead of zero', () => {
+    expect(() => validateEnv({ ...validEnv, BASE_FEE_IN_CENTS: '' })).toThrow(
+      'BASE_FEE_IN_CENTS es obligatoria',
+    );
+  });
+
+  it('reports only "es obligatoria" for a missing variable', () => {
+    const { PAYMENT_PUBLIC_KEY: _missing, ...env } = validEnv;
+    void _missing;
+    let message = '';
+    try {
+      validateEnv(env);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain('PAYMENT_PUBLIC_KEY es obligatoria');
+    expect(message).not.toContain('PAYMENT_PUBLIC_KEY debe empezar por pub_');
+  });
+
   it('lists every missing variable in a single error', () => {
     expect(() => validateEnv({})).toThrow(
       /DATABASE_URL es obligatoria[\s\S]*PAYMENT_API_URL es obligatoria[\s\S]*PAYMENT_INTEGRITY_KEY es obligatoria/,
