@@ -24,7 +24,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "lint:check": "eslint \"{src,apps,libs,test}/**/*.ts\"",
-    "test:int": "DATABASE_URL=\"${DATABASE_URL_TEST:-postgresql://checkout:checkout@localhost:5432/checkout_test?schema=public}\" prisma migrate deploy && node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-int.json --runInBand"
+    "test:int": "DATABASE_URL=\"${DATABASE_URL_TEST:-postgresql://checkout:checkout@localhost:5432/checkout_test?schema=public}\" prisma migrate deploy && node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-int.json --runInBand",
+    "db:seed:reset": "prisma db seed -- --reset"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
