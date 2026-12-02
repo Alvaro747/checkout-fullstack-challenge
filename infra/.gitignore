@@ -1,0 +1,11 @@
+*.js
+!jest.config.js
+*.d.ts
+node_modules
+
+# CDK asset staging directory
+.cdk.staging
+cdk.out
+
+# Contexto local de CDK: contiene ids de la cuenta de AWS; no se versiona
+cdk.context.json
