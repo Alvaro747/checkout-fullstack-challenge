@@ -47,32 +47,32 @@ class EnvironmentVariables {
   @Matches(/^postgres(ql)?:\/\//, {
     message: 'DATABASE_URL debe empezar por postgresql:// o postgres://',
   })
-  DATABASE_URL: string;
+  DATABASE_URL!: string;
 
   @IsNotEmpty(required('PAYMENT_API_URL'))
   @IsUrl(
     { protocols: ['https'], require_protocol: true },
     { message: 'PAYMENT_API_URL debe ser una URL https' },
   )
-  PAYMENT_API_URL: string;
+  PAYMENT_API_URL!: string;
 
   @IsNotEmpty(required('PAYMENT_PUBLIC_KEY'))
   @Matches(/^pub_/, { message: 'PAYMENT_PUBLIC_KEY debe empezar por pub_' })
-  PAYMENT_PUBLIC_KEY: string;
+  PAYMENT_PUBLIC_KEY!: string;
 
   @IsNotEmpty(required('PAYMENT_PRIVATE_KEY'))
   @Matches(/^prv_/, { message: 'PAYMENT_PRIVATE_KEY debe empezar por prv_' })
-  PAYMENT_PRIVATE_KEY: string;
+  PAYMENT_PRIVATE_KEY!: string;
 
   @IsNotEmpty(required('PAYMENT_INTEGRITY_KEY'))
   @IsString()
-  PAYMENT_INTEGRITY_KEY: string;
+  PAYMENT_INTEGRITY_KEY!: string;
 
   @IsNotEmpty(required('BASE_FEE_IN_CENTS'))
   @ToNumber()
   @IsInt({ message: 'BASE_FEE_IN_CENTS debe ser un entero mayor o igual a 0' })
   @Min(0, { message: 'BASE_FEE_IN_CENTS debe ser un entero mayor o igual a 0' })
-  BASE_FEE_IN_CENTS: number;
+  BASE_FEE_IN_CENTS!: number;
 
   @IsNotEmpty(required('DELIVERY_FEE_IN_CENTS'))
   @ToNumber()
@@ -82,7 +82,7 @@ class EnvironmentVariables {
   @Min(0, {
     message: 'DELIVERY_FEE_IN_CENTS debe ser un entero mayor o igual a 0',
   })
-  DELIVERY_FEE_IN_CENTS: number;
+  DELIVERY_FEE_IN_CENTS!: number;
 }
 
 /** Si falta la variable, basta con decir que es obligatoria; si no, se listan sus reglas incumplidas. */
