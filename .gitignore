@@ -1,0 +1,26 @@
+# Dependencias y builds
+node_modules/
+dist/
+build/
+coverage/
+cdk.out/
+*.tsbuildinfo
+
+# Variables de entorno (solo se versiona el .env.example)
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Sistema / editores
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Material privado de la prueba: nunca debe entrar al repo
+*.pdf
+REQUERIMIENTO*.md

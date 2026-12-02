@@ -1,0 +1,1494 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arquitectura Checkout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Manrope:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: columna de lectura de 980px con índice fijo a la izquierda en escritorio; diagramas SVG a ancho completo con scroll propio en móvil */
+:root{
+  --bg:#f3f6f8; --surface:#ffffff; --surface-2:#eaf0f3; --fg:#0f1b24; --muted:#56687a; --line:#d3dde4;
+  --accent:#0a7c76; --accent-soft:#d7efed; --ok:#1d8f4e; --ok-soft:#dcf2e4; --bad:#c43d3d; --bad-soft:#f8e1e1;
+  --warn:#b77a00; --warn-soft:#fbefd2; --info:#2f5fb3; --info-soft:#e0e9f8;
+  --f-display:"Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-body:"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0c1319; --surface:#131d25; --surface-2:#1a2630; --fg:#e4ecf2; --muted:#93a5b5; --line:#263642;
+  --accent:#3fc6bd; --accent-soft:#12312f; --ok:#4cc47f; --ok-soft:#13301f; --bad:#ec6b6b; --bad-soft:#3a1a1a;
+  --warn:#e3a92f; --warn-soft:#33270b; --info:#7ea6ec; --info-soft:#17243b; color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --bg:#0c1319; --surface:#131d25; --surface-2:#1a2630; --fg:#e4ecf2; --muted:#93a5b5; --line:#263642;
+  --accent:#3fc6bd; --accent-soft:#12312f; --ok:#4cc47f; --ok-soft:#13301f; --bad:#ec6b6b; --bad-soft:#3a1a1a;
+  --warn:#e3a92f; --warn-soft:#33270b; --info:#7ea6ec; --info-soft:#17243b; color-scheme:dark; }
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} }
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 var(--f-body);
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+.wrap{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:220px minmax(0,1fr);gap:48px;padding-block:40px 80px}
+@media (max-width:900px){ .wrap{grid-template-columns:minmax(0,1fr);gap:24px;padding-block:24px 60px} nav.toc{display:none} }
+nav.toc{position:sticky;top:24px;align-self:start;font-size:13px}
+nav.toc p{font:600 11px/1 var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+nav.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:2px;counter-reset:t}
+nav.toc a{display:flex;gap:10px;padding:5px 8px;border-radius:6px;color:var(--muted);text-decoration:none}
+nav.toc a::before{counter-increment:t;content:counter(t,decimal-leading-zero);font-family:var(--f-mono);font-size:11px;opacity:.7;padding-top:1px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--surface-2);color:var(--fg);outline:none}
+main{min-width:0;display:grid;gap:56px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:clamp(30px,5vw,44px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:26px;font-weight:600;letter-spacing:-.01em}
+h3{font-size:17px;font-weight:600}
+p{margin:0;max-width:68ch}
+section{display:grid;gap:18px;scroll-margin-top:24px}
+.eyebrow{font:600 11px/1 var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.lead{font-size:17px;color:var(--muted)}
+code,.mono{font-family:var(--f-mono);font-size:.88em}
+code{background:var(--surface-2);padding:1px 5px;border-radius:4px}
+header.hero{display:grid;gap:16px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:500 12px/1 var(--f-body);padding:7px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+.chip b{color:var(--accent);font-weight:600}
+.note{font-size:13px;color:var(--muted)}
+
+.figure{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;overflow-x:auto}
+.figure svg{display:block;width:100%;min-width:720px;height:auto}
+.figure figcaption{font-size:12.5px;color:var(--muted);margin-top:12px}
+figure{margin:0}
+
+/* SVG */
+.s-box{fill:var(--surface-2);stroke:var(--line);stroke-width:1.2}
+.s-box-acc{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4}
+.s-box-ext{fill:var(--info-soft);stroke:var(--info);stroke-width:1.4}
+.s-box-db{fill:var(--warn-soft);stroke:var(--warn);stroke-width:1.4}
+.s-dash{fill:none;stroke:var(--line);stroke-width:1.4;stroke-dasharray:5 5}
+.s-line{fill:none;stroke:var(--muted);stroke-width:1.5}
+.s-line-acc{fill:none;stroke:var(--accent);stroke-width:1.8}
+.s-line-ext{fill:none;stroke:var(--info);stroke-width:1.8}
+.s-ret{fill:none;stroke:var(--muted);stroke-width:1.3;stroke-dasharray:4 4}
+.s-life{stroke:var(--line);stroke-width:1.4;stroke-dasharray:3 5}
+.t{fill:var(--fg);font:600 13px var(--f-body)}
+.tn{fill:var(--fg);font:400 12.5px var(--f-body)}
+.ts{fill:var(--muted);font:400 11.5px var(--f-body)}
+.tm{fill:var(--fg);font:400 11.5px var(--f-mono)}
+.tmm{fill:var(--muted);font:400 11px var(--f-mono)}
+.tacc{fill:var(--accent);font:600 12px var(--f-mono)}
+.mk{fill:var(--muted)} .mk-acc{fill:var(--accent)} .mk-ext{fill:var(--info)} .mk-ok{fill:var(--ok)} .mk-bad{fill:var(--bad)}
+.s-ok{fill:var(--ok-soft);stroke:var(--ok);stroke-width:1.4}
+.s-bad{fill:var(--bad-soft);stroke:var(--bad);stroke-width:1.4}
+.s-warn{fill:var(--warn-soft);stroke:var(--warn);stroke-width:1.4}
+.s-track-ok{stroke:var(--ok);stroke-width:4;fill:none}
+.s-track-bad{stroke:var(--bad);stroke-width:4;fill:none}
+.tok{fill:var(--ok);font:600 12px var(--f-mono)} .tbad{fill:var(--bad);font:600 12px var(--f-mono)} .twarn{fill:var(--warn);font:600 12.5px var(--f-mono)}
+.hdr{fill:var(--accent)} .hdr-t{fill:var(--surface);font:600 13px var(--f-mono)}
+.s-hex1{fill:var(--surface-2);stroke:var(--line);stroke-width:1.4}
+.s-hex2{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4}
+.s-hex3{fill:var(--accent);stroke:none}
+.t-inv{fill:var(--surface);font:700 14px var(--f-display)}
+.t-inv-s{fill:var(--surface);font:400 11px var(--f-body);opacity:.9}
+
+/* Pantallas */
+.ph-item{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:7px;padding:5px}
+.ph-thumb{width:30px;height:30px;border-radius:5px;background:linear-gradient(135deg,var(--accent-soft),var(--info-soft));flex:none}
+.ph-info{flex:1;min-width:0;display:grid;gap:2px}
+.ph-info .ph-t{font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph-stock.low{background:var(--warn-soft);color:var(--warn)}
+.screens{display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:14px;overflow-x:auto;padding:4px 2px 12px}
+.screen{display:grid;gap:10px;justify-items:center;min-width:150px}
+.screen .cap{font-size:12px;text-align:center;color:var(--muted);max-width:18ch}
+.screen .cap b{display:block;color:var(--fg);font-family:var(--f-display);font-size:13.5px}
+.phone{width:150px;height:268px;border-radius:22px;border:6px solid var(--fg);background:var(--surface);position:relative;overflow:hidden;display:flex;flex-direction:column;font-size:9px}
+.phone .bar{height:14px;display:flex;justify-content:center;align-items:center}
+.phone .bar::after{content:"";width:40px;height:4px;border-radius:4px;background:var(--line)}
+.ph-body{padding:8px;display:flex;flex-direction:column;gap:6px;flex:1}
+.ph-img{height:84px;border-radius:8px;background:linear-gradient(135deg,var(--accent-soft),var(--info-soft));display:grid;place-items:center}
+.ph-img svg{width:38px;height:38px}
+.ph-t{font:600 10.5px var(--f-display)}
+.ph-m{color:var(--muted);font-size:8.5px;line-height:1.35}
+.ph-row{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.ph-price{font:600 11px var(--f-mono)}
+.ph-stock{font-size:8px;padding:2px 6px;border-radius:99px;background:var(--ok-soft);color:var(--ok);font-weight:600}
+.ph-btn{margin-top:auto;background:var(--accent);color:var(--surface);border-radius:7px;padding:7px;text-align:center;font-weight:600;font-size:9px}
+.ph-field{border:1px solid var(--line);border-radius:5px;padding:4px 6px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;background:var(--surface)}
+.ph-visa{font:800 italic 8px var(--f-body);color:var(--info);letter-spacing:.02em}
+.ph-dim{position:absolute;inset:0;background:color-mix(in srgb,var(--fg) 35%,transparent)}
+.ph-modal{position:absolute;left:6px;right:6px;top:30px;bottom:10px;background:var(--surface);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:5px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.ph-label{font-size:7.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.ph-back{background:var(--accent);color:var(--surface);flex:1;display:flex;flex-direction:column}
+.ph-back .ph-body{flex:0;color:var(--surface)}
+.ph-front{background:var(--surface);color:var(--fg);border-radius:14px 14px 0 0;margin-top:auto;padding:10px 8px 8px;display:flex;flex-direction:column;gap:5px;min-height:170px}
+.ph-sum{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:8.5px}
+.ph-sum.tot{border-top:1px dashed var(--line);padding-top:5px;font-weight:600}
+.ph-res{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
+.ph-check{width:44px;height:44px;border-radius:50%;background:var(--ok-soft);display:grid;place-items:center}
+.ph-check svg{width:22px;height:22px}
+.flow-arrow{display:flex;justify-content:center;align-items:center;gap:8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.flow-arrow span{padding:4px 10px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-family:var(--f-mono);font-size:11.5px}
+
+/* Hallazgos */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:8px;align-content:start}
+.card .k{display:flex;align-items:center;gap:8px;font:600 12px var(--f-mono)}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)} .dot.warn{background:var(--warn)} .dot.info{background:var(--info)}
+.card p{font-size:13.5px;color:var(--muted)}
+.card p strong{color:var(--fg)}
+
+/* Tablas */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:640px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 11px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--surface-2)}
+tr:last-child td{border-bottom:0}
+td.codes{font-family:var(--f-mono);font-size:12px;color:var(--muted);white-space:nowrap}
+.m{display:inline-block;min-width:52px;text-align:center;font:600 11px var(--f-mono);padding:3px 6px;border-radius:5px}
+.m.get{background:var(--info-soft);color:var(--info)} .m.post{background:var(--ok-soft);color:var(--ok)}
+.opt{font-size:11px;color:var(--warn);font-weight:600}
+
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.list{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.list li{position:relative;padding-left:17px;font-size:14px}
+.list li::before{content:"";position:absolute;left:0;top:.62em;width:7px;height:7px;border-radius:2px}
+.list.ok li::before{background:var(--ok)} .list.bad li::before{background:var(--bad)} .list.acc li::before{background:var(--accent)}
+pre.tree{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto;font:12.5px/1.6 var(--f-mono);color:var(--fg)}
+pre.tree .c{color:var(--muted)}
+pre.tree .d{color:var(--accent);font-weight:500}
+
+.decisions{display:grid;gap:12px;counter-reset:d}
+.dec{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;grid-template-columns:34px minmax(0,1fr);gap:4px 12px}
+.dec::before{counter-increment:d;content:counter(d);grid-row:span 3;width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font:600 13px var(--f-mono)}
+.dec h3{font-size:15.5px}
+.dec p{font-size:13.5px;color:var(--muted)}
+.dec .rec{color:var(--fg)}
+.dec .rec b{color:var(--accent)}
+.st{display:inline-block;font:600 11px/1 var(--f-mono);padding:4px 7px;border-radius:5px;background:var(--surface-2);color:var(--fg);border:1px solid var(--line);white-space:nowrap}
+.st.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.st.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.st.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+table.states td{font-size:13px}
+ol.steps{margin:0;padding-left:18px;display:grid;gap:6px;font-size:13.5px;color:var(--muted)}
+ol.steps b{color:var(--fg)}
+.callout{border-left:3px solid var(--warn);background:var(--warn-soft);padding:12px 16px;border-radius:0 8px 8px 0;font-size:14px}
+
+/* ====== APP MOCKUPS (identidad propia de la app, independiente del documento) ====== */
+.mocks{display:grid;grid-template-columns:repeat(auto-fill,minmax(296px,1fr));gap:28px 20px;justify-items:center}
+.mock{margin:0;display:flex;flex-direction:column;gap:12px;align-items:center;width:296px}
+.mock figcaption{display:block;font-size:12.5px;color:var(--muted);width:100%}
+.mock figcaption b,.mock figcaption .lay{display:block;margin-bottom:4px}
+.mock figcaption b{font-family:var(--f-display);font-size:14.5px;color:var(--fg)}
+.mock figcaption .lay{font-family:var(--f-mono);font-size:11px;color:var(--accent)}
+.device{width:375px;height:667px;zoom:.78;border-radius:40px;border:10px solid #101216;overflow:hidden;position:relative;box-shadow:0 18px 40px rgba(10,14,20,.18);flex:none}
+
+.app{--paper:#fafafa;--card:#ffffff;--ink:#2c2a29;--ink-2:#6b6865;--ink-3:#9a9692;--line:#e6e5e1;
+  --mint:#b0f2ae;--mint-soft:#e4f9e3;--selva:#00825a;--sky:#99d1fc;--sky-soft:#e3f2fe;--lime:#dfff61;
+  --accent:#00825a;--accent-soft:#dcf3e6;--ok:#00825a;--ok-soft:#ddf6dc;--bad:#cf3a3a;--bad-soft:#fbe2df;
+  --warn:#a86a08;--warn-soft:#fbedd3;--r:14px;
+  height:100%;display:flex;flex-direction:column;position:relative;background:var(--paper);color:var(--ink);
+  font:500 14px/1.45 "Manrope",system-ui,sans-serif;color-scheme:light;text-align:left}
+.app *{box-sizing:border-box}
+.app .disp{font-family:"Bricolage Grotesque","Manrope",sans-serif}
+.app .num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.a-sb{height:30px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font:700 12.5px "Manrope",sans-serif}
+.a-sb i{width:22px;height:10px;border:1.5px solid currentColor;border-radius:3px;position:relative}
+.a-sb i::after{content:"";position:absolute;inset:1px 5px 1px 1px;background:currentColor;border-radius:1px}
+.a-top{flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 16px 12px}
+.a-brand{display:flex;align-items:center;gap:7px;font:700 19px "Bricolage Grotesque",sans-serif;letter-spacing:-.02em}
+.a-brand::before{content:"";width:14px;height:14px;border-radius:50% 50% 50% 0;background:var(--mint);box-shadow:inset 0 0 0 2px var(--ink);transform:rotate(-45deg)}
+.a-secure{display:inline-flex;gap:5px;align-items:center;font:700 11px "Manrope",sans-serif;color:var(--ink-2);padding:6px 10px;border:1px solid var(--line);border-radius:99px;background:var(--card)}
+.a-secure svg,.a-ic{width:14px;height:14px;flex:none}
+.a-back{display:inline-flex;align-items:center;gap:4px;font:700 13.5px "Manrope",sans-serif;color:var(--ink)}
+.a-scroll{flex:1;min-height:0;overflow:hidden;padding:0 16px 16px;display:flex;flex-direction:column;gap:14px}
+.a-h1{font:700 27px/1.08 "Bricolage Grotesque",sans-serif;letter-spacing:-.025em;margin:0}
+.a-h2{font:700 21px/1.15 "Bricolage Grotesque",sans-serif;letter-spacing:-.02em;margin:0}
+.a-sub{color:var(--ink-2);font-size:13px;margin:0}
+.a-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.a-pc{background:var(--card);border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:7px;border:1px solid var(--line)}
+.a-pc.feat{grid-column:span 2;flex-direction:row;align-items:center;gap:14px}
+.a-pc.feat .a-pinfo{display:flex;flex-direction:column;gap:7px;min-width:0}
+.a-kicker{font:800 10px "Manrope",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);background:var(--lime);padding:3px 6px;border-radius:4px;align-self:flex-start}
+.a-tile{border-radius:10px;aspect-ratio:1/1;display:grid;place-items:center;color:var(--ink)}
+.a-tile svg{width:46%;height:46%;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.feat .a-tile{width:112px;flex:none}
+.t1{background:#d6f6d5}.t2{background:#dcedfd}.t3{background:#f2ffc2}.t4{background:#ecefe9}.t5{background:#e6f2fb}
+.a-pname{font:700 13.5px/1.25 "Manrope",sans-serif}
+.a-price{font:600 14px "IBM Plex Mono",monospace}
+.a-chip{display:inline-flex;align-items:center;gap:5px;font:700 11px/1 "Manrope",sans-serif;padding:4px 8px;border-radius:99px;background:var(--ok-soft);color:var(--ok);align-self:flex-start;white-space:nowrap}
+.a-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.a-chip.low{background:var(--warn-soft);color:var(--warn)}
+.a-chip.out{background:var(--bad-soft);color:var(--bad)}
+.a-chip.info{background:var(--sky-soft);color:#1f5f8f}
+.a-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.a-hero{height:200px;border-radius:20px;flex:none}
+.a-hero svg{width:30%;height:30%;stroke-width:1.1}
+.a-desc{color:var(--ink-2);font-size:13.5px;margin:0}
+.a-pricebig{font:600 25px "IBM Plex Mono",monospace;letter-spacing:-.03em}
+.a-qty{display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px 8px 8px 14px}
+.a-qty small{display:block;color:var(--ink-3);font-size:11.5px}
+.a-step{display:flex;align-items:center;gap:4px}
+.a-step span{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--paper);font:600 20px/1 "Manrope",sans-serif;display:grid;place-items:center}
+.a-step span.dis{opacity:.35}
+.a-step .v{border:0;background:none;width:34px;font:600 17px "IBM Plex Mono",monospace}
+.a-bar{flex:none;padding:12px 16px 18px;background:var(--card);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.a-btn{height:52px;border-radius:14px;background:var(--mint);color:var(--ink);font:700 15px "Manrope",sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.a-btn svg{width:18px;height:18px}
+.a-btn.sec{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.a-btn.dis{background:var(--line);color:var(--ink-3)}
+.a-dim{position:absolute;inset:0;background:rgba(12,14,20,.48)}
+.a-sheet{position:absolute;left:0;right:0;bottom:0;top:60px;background:var(--card);border-radius:24px 24px 0 0;display:flex;flex-direction:column}
+.a-handle{width:40px;height:5px;border-radius:5px;background:var(--line);margin:8px auto 2px;flex:none}
+.a-sheet-h{flex:none;display:flex;align-items:center;justify-content:space-between;padding:8px 16px 10px}
+.a-x{width:34px;height:34px;border-radius:50%;background:var(--paper);display:grid;place-items:center;font:600 16px/1 "Manrope",sans-serif;color:var(--ink-2)}
+.a-steps{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 16px}
+.a-steps span{height:4px;border-radius:4px;background:var(--line)}
+.a-steps span.on{background:var(--accent)}
+.a-steplbl{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px 16px 0;font:700 11px "Manrope",sans-serif;color:var(--ink-3)}
+.a-steplbl .on{color:var(--accent)}
+.a-form{flex:1;min-height:0;padding:14px 16px;display:flex;flex-direction:column;gap:11px;overflow:hidden}
+.a-cc{flex:none;border-radius:16px;padding:14px 16px;color:#fff;background:linear-gradient(140deg,#3a3735 0%,#2c2a29 55%,#1d1c1b 100%);display:grid;grid-template-rows:auto 1fr auto;height:136px;position:relative;overflow:hidden}
+.a-cc::after{content:"";position:absolute;width:200px;height:200px;border-radius:50%;right:-70px;top:-90px;background:radial-gradient(circle,rgba(176,242,174,.35),rgba(176,242,174,0) 70%)}
+.a-cc .chip-ic{width:30px;height:22px;border-radius:5px;background:linear-gradient(135deg,#efd994,#c39f45)}
+.a-cc .ccnum{font:500 17px "IBM Plex Mono",monospace;letter-spacing:.08em;align-self:center}
+.a-cc .ccfoot{display:flex;justify-content:space-between;align-items:flex-end;font:700 10.5px "Manrope",sans-serif;text-transform:uppercase;letter-spacing:.08em}
+.a-cc .ccfoot small{display:block;font-size:8.5px;opacity:.7;letter-spacing:.1em}
+.visa{font:800 italic 21px/1 "Manrope",sans-serif;letter-spacing:-.03em}
+.visa.sm{font-size:13px;color:#1a1f71}
+.mc{display:inline-flex}
+.mc i{width:16px;height:16px;border-radius:50%;background:#eb001b}
+.mc i+i{background:#f79e1b;margin-left:-7px;mix-blend-mode:multiply}
+.a-f{display:flex;flex-direction:column;gap:5px;min-width:0}
+.a-f label{font:700 11.5px "Manrope",sans-serif;color:var(--ink-2)}
+.a-in{height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:6px;font:500 14.5px "Manrope",sans-serif;background:#fff;white-space:nowrap;overflow:hidden}
+.a-in.num{font-family:"IBM Plex Mono",monospace;font-size:14px}
+.a-in.focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.a-in.err{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-soft)}
+.a-in.ok{border-color:#a9d6b9}
+.a-in .ph{color:var(--ink-3)}
+.a-err{font:700 11.5px "Manrope",sans-serif;color:var(--bad)}
+.a-hint{font:600 11.5px "Manrope",sans-serif;color:var(--ink-3)}
+.a-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.a-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.a-check{display:flex;gap:10px;align-items:flex-start;font-size:12px;line-height:1.4;color:var(--ink-2)}
+.a-check u{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+.a-box{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--line);flex:none;display:grid;place-items:center}
+.a-box.on{background:var(--accent);border-color:var(--accent)}
+.a-box svg{width:12px;height:12px;stroke:#fff;fill:none;stroke-width:3}
+.a-backlayer{flex:1;display:flex;flex-direction:column;background:var(--ink);color:#fafafa}
+.a-backlayer .a-sb,.a-backlayer .a-back{color:#fff}
+.a-bl{display:flex;flex-direction:column;gap:10px;padding:4px 16px 18px}
+.a-bli{display:flex;align-items:center;gap:12px;font-size:13.5px}
+.a-bli .ico{width:38px;height:38px;border-radius:11px;background:rgba(176,242,174,.16);display:grid;place-items:center;flex:none}
+.a-bli .ico svg{width:18px;height:18px;fill:none;stroke:var(--mint);stroke-width:1.6}
+.a-bli small{display:block;opacity:.72;font-size:11.5px}
+.a-front{background:var(--card);color:var(--ink);border-radius:24px 24px 0 0;padding:18px 16px 18px;display:flex;flex-direction:column;gap:9px;margin-top:auto;box-shadow:0 -10px 30px rgba(8,12,40,.25)}
+.a-front .a-handle{margin:-8px auto 4px}
+.a-line{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;color:var(--ink-2)}
+.a-line .num{color:var(--ink)}
+.a-perf{height:14px;position:relative;margin:2px -16px}
+.a-perf::before{content:"";position:absolute;left:16px;right:16px;top:7px;border-top:2px dashed var(--line)}
+.a-perf::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 0 50%,var(--ink) 7px,transparent 7.5px),radial-gradient(circle at 100% 50%,var(--ink) 7px,transparent 7.5px)}
+.a-total{display:flex;justify-content:space-between;align-items:baseline}
+.a-total b{font:700 14px "Manrope",sans-serif}
+.a-total .num{font-size:24px;font-weight:600;letter-spacing:-.03em}
+.a-fine{font-size:11.5px;color:var(--ink-3);display:flex;align-items:center;gap:6px;justify-content:center}
+.a-center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:0 24px}
+.a-ring{width:76px;height:76px}
+.a-badge{width:84px;height:84px;border-radius:50%;display:grid;place-items:center}
+.a-badge svg{width:38px;height:38px;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.a-badge.ok{background:var(--ok-soft);color:var(--ok)} .a-badge.ok svg{stroke:var(--ok)}
+.a-badge.bad{background:var(--bad-soft)} .a-badge.bad svg{stroke:var(--bad)}
+.a-prog{display:flex;flex-direction:column;gap:9px;align-self:stretch;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;text-align:left;font-size:13px}
+.a-prog div{display:flex;align-items:center;gap:10px;color:var(--ink-3)}
+.a-prog div.done{color:var(--ink)} .a-prog div.now{color:var(--accent);font-weight:700}
+.a-prog i{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line);flex:none;display:grid;place-items:center}
+.a-prog .done i{background:var(--ok);border-color:var(--ok)}
+.a-prog .done i::after{content:"";width:7px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.a-prog .now i{border-color:var(--accent);border-width:5px}
+.a-receipt{align-self:stretch;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:9px;text-align:left}
+.a-toast{position:absolute;top:40px;left:12px;right:12px;z-index:3;background:var(--ink);color:#fff;border-radius:14px;padding:11px 12px;display:flex;gap:10px;align-items:center;font:600 13px "Manrope",sans-serif;box-shadow:0 10px 24px rgba(0,0,0,.25)}
+.a-toast .dot{width:26px;height:26px;border-radius:50%;background:var(--mint);display:grid;place-items:center;flex:none}
+.a-toast .dot svg{width:14px;height:14px;fill:none;stroke:var(--ink);stroke-width:3}
+.a-toast small{display:block;font-weight:500;opacity:.7;font-size:11.5px}
+.a-hl{outline:2px solid var(--mint);outline-offset:3px}
+
+.app.dark{background:var(--ink);color:#fafafa}
+.app.dark .a-brand::before{box-shadow:none}
+.a-proc{flex:1;display:flex;flex-direction:column;align-items:center;gap:18px;padding:6px 20px 20px;text-align:center}
+.a-pulse{position:relative;width:188px;height:188px;display:grid;place-items:center;flex:none}
+.a-pulse i{position:absolute;border-radius:50%;background:var(--mint)}
+.a-pulse i:nth-child(1){inset:0;opacity:.08}
+.a-pulse i:nth-child(2){inset:24px;opacity:.14}
+.a-pulse i:nth-child(3){inset:48px;opacity:.24}
+.a-pulse svg.arc{position:absolute;inset:10px;width:168px;height:168px;animation:a-spin 1.6s linear infinite}
+.a-pulse .core{position:relative;width:68px;height:68px;border-radius:50%;background:var(--mint);display:grid;place-items:center;box-shadow:0 0 0 6px rgba(176,242,174,.18),0 10px 30px rgba(176,242,174,.35)}
+.a-pulse .core svg{width:30px;height:30px;fill:none;stroke:var(--ink);stroke-width:1.8}
+@keyframes a-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.a-pulse svg.arc{animation:none}}
+.a-amt-l{font:600 12.5px "Manrope",sans-serif;color:#b9b5b1}
+.a-amt{font:600 34px/1 "IBM Plex Mono",monospace;letter-spacing:-.04em;color:#fafafa}
+.a-meta{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.a-meta span{font:600 11.5px "IBM Plex Mono",monospace;padding:5px 9px;border-radius:99px;background:rgba(250,250,250,.08);color:#e9e6e2}
+.a-timeline{align-self:stretch;display:flex;flex-direction:column;gap:0;background:rgba(250,250,250,.05);border:1px solid rgba(250,250,250,.1);border-radius:16px;padding:14px 16px;text-align:left}
+.a-tl{display:grid;grid-template-columns:20px 1fr auto;gap:12px;align-items:center;position:relative;padding:8px 0;font-size:13.5px;color:#8f8b87}
+.a-tl::before{content:"";position:absolute;left:9px;top:-8px;height:16px;width:2px;background:rgba(250,250,250,.12)}
+.a-tl:first-child::before{display:none}
+.a-tl i{width:20px;height:20px;border-radius:50%;border:2px solid rgba(250,250,250,.2);display:grid;place-items:center;background:var(--ink);position:relative}
+.a-tl small{font:500 11px "IBM Plex Mono",monospace;color:#8f8b87}
+.a-tl.done{color:#fafafa}
+.a-tl.done i{background:var(--mint);border-color:var(--mint)}
+.a-tl.done i::after{content:"";width:7px;height:4px;border:2px solid var(--ink);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.a-tl.now{color:var(--mint);font-weight:700}
+.a-tl.now i{border-color:var(--mint);box-shadow:0 0 0 4px rgba(176,242,174,.18)}
+.a-tl.now i::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--mint)}
+.a-safe{display:flex;gap:8px;align-items:center;font-size:12px;color:#b9b5b1;margin-top:auto}
+.a-safe svg{width:15px;height:15px;stroke:var(--mint);fill:none;stroke-width:2;flex:none}
+
+/* ====== SISTEMA DE DISEÑO (lámina) ====== */
+.ds{display:grid;gap:16px}
+.ds-panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:14px;min-width:0}
+.ds-panel h3{font-size:15px}
+.sw-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:560px){.sw-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sw{display:grid;gap:6px;font-size:12px}
+.sw i{height:46px;border-radius:9px;border:1px solid rgba(0,0,0,.08)}
+.sw b{font-weight:600}
+.sw code{background:none;padding:0;color:var(--muted);font-size:11px}
+.type-row{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:10px}
+.type-row:last-child{border-bottom:0;padding-bottom:0}
+.type-row span{font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.ds-comp{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;align-items:start}
+.ds-comp .app{height:auto;display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:12px}
+.ds-comp .cap{font:600 11px var(--f-mono);color:var(--muted)}
+.trip{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.trip div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
+.trip b{font-family:var(--f-display);color:var(--fg);font-size:14px}
+.stack{display:grid;gap:14px}
+pre.code{margin:0;background:var(--surface-2);border-radius:8px;padding:12px;overflow-x:auto;font:12px/1.6 var(--f-mono);color:var(--fg)}
+.flux{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.flux span{padding:5px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font:600 11.5px var(--f-mono)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ar-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-acc" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ar-ext" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-ext" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ar-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ar-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <nav class="toc" aria-label="Índice">
+    <p>Contenido</p>
+    <ol>
+      <li><a href="#flujo">Pantallas de la app</a></li>
+      <li><a href="#diseno">Sistema de diseño</a></li>
+      <li><a href="#vista">Vista general</a></li>
+      <li><a href="#secuencia">Secuencia de pago</a></li>
+      <li><a href="#sandbox">Hallazgos del sandbox</a></li>
+      <li><a href="#datos">Modelo de datos</a></li>
+      <li><a href="#estados">Estados</a></li>
+      <li><a href="#api">API REST</a></li>
+      <li><a href="#errores">Catálogo de errores</a></li>
+      <li><a href="#backend">Backend: carpetas</a></li>
+      <li><a href="#rop">Railway (ROP)</a></li>
+      <li><a href="#frontend">Frontend: carpetas</a></li>
+      <li><a href="#infra">Infraestructura</a></li>
+      <li><a href="#fuera">Lo que dejamos fuera</a></li>
+      <li><a href="#decisiones">Decisiones tomadas</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <span class="eyebrow">Prueba técnica</span>
+      <h1>Arquitectura del checkout con tarjeta</h1>
+      <p class="lead">Una SPA móvil para comprar un producto, pagarlo con tarjeta a través de la pasarela de pagos en sandbox, registrar la entrega y actualizar el stock.</p>
+      <div class="chips">
+        <span class="chip"><b>Front</b> React + Redux Toolkit</span>
+        <span class="chip"><b>Back</b> NestJS + TypeScript</span>
+        <span class="chip"><b>BD</b> PostgreSQL (RDS db.t4g.micro) + Prisma</span>
+        <span class="chip"><b>Cloud</b> AWS · CloudFront · S3 · EC2 · RDS</span>
+        <span class="chip"><b>Tests</b> Jest ≥ 85 %</span>
+        <span class="chip"><b>Estilo</b> Hexagonal + ROP</span>
+      </div>
+    </header>
+
+    <!-- 1 FLUJO -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <symbol id="p-grinder" viewBox="0 0 24 24"><path d="M7.5 10h9l-1.2 10.5H8.7z"/><path d="M6.5 10h11"/><path d="M12 10V6"/><path d="M12 6h5.5"/><circle cx="18.5" cy="6" r="1.2"/><path d="M9.5 14h5"/></symbol>
+        <symbol id="p-press" viewBox="0 0 24 24"><rect x="6.5" y="7" width="9" height="13.5" rx="1.2"/><path d="M15.5 10h2a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-2"/><path d="M11 7V3.5"/><path d="M8.5 3.5h5"/><path d="M6.5 11.5h9"/></symbol>
+        <symbol id="p-kettle" viewBox="0 0 24 24"><path d="M7 20.5h10.5l-1.2-9.5H8.2z"/><path d="M10 11V9.5a2.6 2.6 0 0 1 5.2 0V11"/><path d="M8.2 14.5C5 14.5 3.6 10.5 2.6 7.5"/><path d="M16.6 13h1.6a2 2 0 0 1 0 4h-1.2"/></symbol>
+        <symbol id="p-dripper" viewBox="0 0 24 24"><path d="M5 6.5h14l-4.6 8.5H9.6z"/><path d="M9.5 15v3.5M14.5 15v3.5"/><path d="M4 20.5h16"/><path d="M8 4.5h8"/></symbol>
+        <symbol id="p-scale" viewBox="0 0 24 24"><rect x="3" y="11.5" width="18" height="8" rx="2"/><path d="M6 11.5V9.5h12v2"/><rect x="9" y="14.3" width="6" height="2.6" rx=".6"/></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+        <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10.5h18"/><path d="M7 15h4"/></symbol>
+        <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+        <symbol id="i-box" viewBox="0 0 24 24"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5"/><path d="M12 12v9"/></symbol>
+      </defs>
+    </svg>
+
+    <section id="flujo">
+      <span class="eyebrow">Lo que ve el cliente · diseño final</span>
+      <h2>Pantallas de la app</h2>
+      <p>Este es el diseño que se implementará en React. Se ve a 375 × 667 px (iPhone SE), reducido al 78 %. La tienda de ejemplo vende equipo para preparar café y se llama <b>Molienda</b>. Debajo de cada pantalla aparece cómo se arma con <b>Grid</b> o <b>Flexbox</b>.</p>
+      <div class="flow-arrow"><span>/ catálogo</span>→<span>PRODUCT</span>→<span>CARD_DELIVERY</span>→<span>SUMMARY</span>→<span>RESULT</span>→<span>PRODUCT</span></div>
+
+      <div class="mocks">
+
+        <!-- 1 CATALOGO -->
+        <figure class="mock">
+          <div class="device"><div class="app">
+            <div class="a-sb"><span>9:41</span><i></i></div>
+            <div class="a-top"><span class="a-brand">Molienda</span><span class="a-secure"><svg class="a-ic" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-lock"/></svg>Pago seguro</span></div>
+            <div class="a-scroll">
+              <div><h1 class="a-h1 disp">Equipo para tu café</h1><p class="a-sub">5 productos · envío a todo Colombia</p></div>
+              <div class="a-grid">
+                <div class="a-pc feat">
+                  <div class="a-tile t1"><svg><use href="#p-grinder"/></svg></div>
+                  <div class="a-pinfo"><span class="a-kicker">Más vendido</span><span class="a-pname">Molino manual cerámico</span><span class="a-price num">$189.900</span><span class="a-chip">12 disponibles</span></div>
+                </div>
+                <div class="a-pc"><div class="a-tile t2"><svg><use href="#p-press"/></svg></div><span class="a-pname">Prensa francesa 600 ml</span><div class="a-row"><span class="a-price num">$129.900</span></div><span class="a-chip">8 disponibles</span></div>
+                <div class="a-pc"><div class="a-tile t3"><svg><use href="#p-kettle"/></svg></div><span class="a-pname">Hervidor cuello de cisne</span><div class="a-row"><span class="a-price num">$249.900</span></div><span class="a-chip low">¡Quedan 2!</span></div>
+                <div class="a-pc"><div class="a-tile t4"><svg><use href="#p-dripper"/></svg></div><span class="a-pname">Gotero V60 + 40 filtros</span><span class="a-price num">$79.900</span></div>
+                <div class="a-pc"><div class="a-tile t5"><svg><use href="#p-scale"/></svg></div><span class="a-pname">Báscula con temporizador</span><span class="a-price num">$159.900</span></div>
+              </div>
+            </div>
+          </div></div>
+          <figcaption><b>1a · Catálogo</b><span class="lay">grid 2 col · el destacado ocupa span 2</span>Con 5 productos en 2 columnas, el primero ocupa toda la fila para que ninguno quede solo. El stock se ve siempre; cuando quedan pocas unidades, el chip pasa a ámbar.</figcaption>
+        </figure>
+
+        <!-- 2 PRODUCTO -->
+        <figure class="mock">
+          <div class="device"><div class="app">
+            <div class="a-sb"><span>9:41</span><i></i></div>
+            <div class="a-top"><span class="a-back">‹ Catálogo</span><span class="a-secure"><svg class="a-ic" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-lock"/></svg>Pago seguro</span></div>
+            <div class="a-scroll">
+              <div class="a-tile a-hero t1"><svg><use href="#p-grinder"/></svg></div>
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <h1 class="a-h2 disp">Molino manual cerámico</h1>
+                <p class="a-desc">Muelas cerámicas ajustables en 18 pasos, del espresso a la prensa francesa. Capacidad de 30 g.</p>
+              </div>
+              <div class="a-row"><span class="a-pricebig num">$189.900</span><span class="a-chip">12 disponibles</span></div>
+              <div class="a-qty"><div><b>Cantidad</b><small>Máximo 12</small></div><div class="a-step"><span class="dis">−</span><span class="v num">1</span><span>+</span></div></div>
+            </div>
+            <div class="a-bar">
+              <div class="a-line"><span>Subtotal</span><span class="num">$189.900</span></div>
+              <div class="a-btn"><svg fill="none" stroke="currentColor" stroke-width="2"><use href="#i-card"/></svg>Pagar con tarjeta de crédito</div>
+            </div>
+          </div></div>
+          <figcaption><b>1b · Producto</b><span class="lay">flex column · barra de pago fija abajo</span>El botón de pago queda en la zona del pulgar. El «−» se deshabilita en 1 y el «+» al llegar al stock. Botones de 44 px (táctiles).</figcaption>
+        </figure>
+
+        <!-- 3A TARJETA -->
+        <figure class="mock">
+          <div class="device"><div class="app">
+            <div class="a-sb"><span>9:41</span><i></i></div>
+            <div class="a-top"><span class="a-back">‹ Catálogo</span></div>
+            <div class="a-scroll"><div class="a-tile a-hero t1"></div></div>
+            <div class="a-dim"></div>
+            <div class="a-sheet" role="dialog">
+              <div class="a-handle"></div>
+              <div class="a-sheet-h"><span class="a-h2 disp" style="font-size:19px">Pago con tarjeta</span><span class="a-x">✕</span></div>
+              <div class="a-steps"><span class="on"></span><span></span></div>
+              <div class="a-steplbl"><span class="on">1 · Tarjeta</span><span>2 · Entrega</span></div>
+              <div class="a-form">
+                <div class="a-cc"><span class="chip-ic"></span><span class="ccnum">4242 4242 4242 4242</span><div class="ccfoot"><div><small>Titular</small>Ana Gómez</div><div><small>Vence</small>08/28</div><span class="visa">VISA</span></div></div>
+                <div class="a-f"><label>Número de tarjeta</label><div class="a-in num ok">4242 4242 4242 4242<span class="visa sm">VISA</span></div></div>
+                <div class="a-3">
+                  <div class="a-f"><label>Vence</label><div class="a-in num">08/28</div></div>
+                  <div class="a-f"><label>CVC</label><div class="a-in num err focus">12</div></div>
+                  <div class="a-f"><label>Cuotas</label><div class="a-in">1 <span class="ph">▾</span></div></div>
+                </div>
+                <span class="a-err">El CVC tiene 3 dígitos.</span>
+                <div class="a-f"><label>Nombre como aparece en la tarjeta</label><div class="a-in">Ana Gómez</div></div>
+              </div>
+              <div class="a-bar"><div class="a-btn dis">Continuar</div></div>
+            </div>
+          </div></div>
+          <figcaption><b>2a · Modal: tarjeta</b><span class="lay">bottom sheet · flex column · grid 3 col (vence/CVC/cuotas)</span>La tarjeta de la vista previa se llena mientras se escribe. La marca (VISA o MasterCard) se detecta por el número, que se valida con Luhn. Los errores aparecen al salir del campo. «Continuar» se habilita solo cuando todo es válido.</figcaption>
+        </figure>
+
+        <!-- 3B ENTREGA -->
+        <figure class="mock">
+          <div class="device"><div class="app">
+            <div class="a-sb"><span>9:41</span><i></i></div>
+            <div class="a-top"><span class="a-back">‹ Catálogo</span></div>
+            <div class="a-scroll"><div class="a-tile a-hero t1"></div></div>
+            <div class="a-dim"></div>
+            <div class="a-sheet" role="dialog">
+              <div class="a-handle"></div>
+              <div class="a-sheet-h"><span class="a-back">‹ Tarjeta</span><span class="a-x">✕</span></div>
+              <div class="a-steps"><span class="on"></span><span class="on"></span></div>
+              <div class="a-steplbl"><span>1 · Tarjeta <span style="color:var(--ok)">✓</span></span><span class="on">2 · Entrega</span></div>
+              <div class="a-form">
+                <div class="a-f"><label>Nombre de quien recibe</label><div class="a-in">Ana Gómez</div></div>
+                <div class="a-2">
+                  <div class="a-f"><label>Email</label><div class="a-in">ana@correo.co</div></div>
+                  <div class="a-f"><label>Celular</label><div class="a-in num">300 123 4567</div></div>
+                </div>
+                <div class="a-f"><label>Dirección</label><div class="a-in focus">Cl. 10 #5-20, apto 301</div></div>
+                <div class="a-2">
+                  <div class="a-f"><label>Ciudad</label><div class="a-in">Bogotá</div></div>
+                  <div class="a-f"><label>Departamento</label><div class="a-in">Cundinamarca</div></div>
+                </div>
+                <div class="a-check"><span class="a-box on"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><span>Acepto el <u>reglamento de usuarios</u></span></div>
+                <div class="a-check"><span class="a-box on"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><span>Autorizo el <u>tratamiento de mis datos personales</u></span></div>
+              </div>
+              <div class="a-bar"><div class="a-btn">Ver resumen</div></div>
+            </div>
+          </div></div>
+          <figcaption><b>2b · Modal: entrega</b><span class="lay">flex column · grid 2 col en pares cortos</span>Teclados adecuados (<code>inputmode</code>) y <code>autocomplete</code> en cada campo. Las dos casillas corresponden a los dos tokens de aceptación de la pasarela y son obligatorias.</figcaption>
+        </figure>
+
+        <!-- 4 RESUMEN BACKDROP -->
+        <figure class="mock">
+          <div class="device"><div class="app">
+            <div class="a-backlayer">
+              <div class="a-sb"><span>9:41</span><i></i></div>
+              <div class="a-top"><span class="a-back">‹ Editar datos</span><span style="font:700 13px Manrope,sans-serif;opacity:.8">Resumen</span></div>
+              <div class="a-bl">
+                <div class="a-bli"><span class="ico"><svg viewBox="0 0 24 24"><use href="#p-grinder"/></svg></span><div>Molino manual cerámico<small>Cantidad: 1</small></div></div>
+                <div class="a-bli"><span class="ico"><svg viewBox="0 0 24 24"><use href="#i-card"/></svg></span><div>VISA •••• 4242<small>1 cuota</small></div></div>
+                <div class="a-bli"><span class="ico"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg></span><div>Cl. 10 #5-20, apto 301<small>Bogotá, Cundinamarca</small></div></div>
+              </div>
+              <div class="a-front">
+                <div class="a-handle"></div>
+                <span class="a-h2 disp" style="font-size:18px">Tu pedido</span>
+                <div class="a-line"><span>Producto × 1</span><span class="num">$189.900</span></div>
+                <div class="a-line"><span>Tarifa base</span><span class="num">$3.000</span></div>
+                <div class="a-line"><span>Envío</span><span class="num">$10.000</span></div>
+                <div class="a-perf"></div>
+                <div class="a-total"><b>Total COP</b><span class="num">$202.900</span></div>
+                <div class="a-btn">Pagar $202.900</div>
+                <span class="a-fine"><svg class="a-ic" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-lock"/></svg>Tus datos de tarjeta no pasan por nuestros servidores</span>
+              </div>
+            </div>
+          </div></div>
+          <figcaption><b>3 · Resumen (Backdrop)</b><span class="lay">capa trasera flex column + capa frontal anclada abajo</span>Material Backdrop: la capa trasera muestra el contexto (qué, con qué tarjeta y adónde) y la frontal, el recibo con el corte punteado. «‹ Editar datos» vuelve al modal. El botón repite el total.</figcaption>
+        </figure>
+
+        <!-- 5 PROCESANDO -->
+        <figure class="mock">
+          <div class="device"><div class="app dark">
+            <div class="a-sb"><span>9:41</span><i></i></div>
+            <div class="a-top"><span class="a-brand">Molienda</span><span class="a-meta"><span>Paso 4 de 4</span></span></div>
+            <div class="a-proc" aria-live="polite">
+              <div class="a-pulse">
+                <i></i><i></i><i></i>
+                <svg class="arc" viewBox="0 0 168 168" aria-hidden="true"><circle cx="84" cy="84" r="80" fill="none" stroke="rgba(176,242,174,.15)" stroke-width="3"/><path d="M84 4a80 80 0 0 1 80 80" fill="none" stroke="#b0f2ae" stroke-width="3.5" stroke-linecap="round"/></svg>
+                <span class="core"><svg viewBox="0 0 24 24"><use href="#i-card"/></svg></span>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;align-items:center">
+                <span class="a-amt-l">Procesando el pago de</span>
+                <span class="a-amt">$202.900</span>
+                <div class="a-meta"><span>VISA •••• 4242</span><span>Ref. TX-8F2K91</span></div>
+              </div>
+              <div class="a-timeline">
+                <div class="a-tl done"><i></i><span>Pedido creado</span><small>21:04:12</small></div>
+                <div class="a-tl done"><i></i><span>Enviado a tu banco</span><small>21:04:14</small></div>
+                <div class="a-tl now"><i></i><span>Esperando confirmación…</span><small></small></div>
+              </div>
+              <div class="a-safe"><svg viewBox="0 0 24 24"><use href="#i-lock"/></svg><span>Puedes recargar o cerrar la app: retomamos donde ibas.</span></div>
+            </div>
+          </div></div>
+          <figcaption><b>4a · En proceso (PENDING)</b><span class="lay">flex column centrado · anillos con position absolute dentro de un grid</span>Es la única pantalla oscura: marca un momento de espera, distinto del resto. El monto va en grande para dar confianza, la línea de tiempo muestra el avance real del polling (2, 2, 3, 5 s…) y el arco gira (se detiene con <code>prefers-reduced-motion</code>). El texto se anuncia con <code>aria-live</code>. Pasados unos 60 s, el último paso cambia a «Tu pago sigue en proceso» y aparece un botón para volver a consultar.</figcaption>
+        </figure>
+
+        <!-- 6 APROBADO -->
+        <figure class="mock">
+          <div class="device"><div class="app">
+            <div class="a-sb"><span>9:41</span><i></i></div>
+            <div class="a-top"><span class="a-brand">Molienda</span></div>
+            <div class="a-center" style="justify-content:flex-start;padding-top:18px">
+              <span class="a-badge ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+              <h2 class="a-h2 disp">¡Pago aprobado!</h2>
+              <p class="a-sub">Tu molino quedó asignado para entrega.</p>
+              <div class="a-receipt">
+                <div class="a-line"><span>Referencia</span><span class="num">TX-8F2K91</span></div>
+                <div class="a-line"><span>Total pagado</span><span class="num">$202.900</span></div>
+                <div class="a-line"><span>Tarjeta</span><span>VISA •••• 4242</span></div>
+                <div class="a-line"><span>Entrega</span><span style="color:var(--ink)">Cl. 10 #5-20</span></div>
+                <div class="a-line"><span>Estado</span><span class="a-chip">Entrega asignada</span></div>
+              </div>
+            </div>
+            <div class="a-bar"><div class="a-btn">Volver al producto</div></div>
+          </div></div>
+          <figcaption><b>4b · Aprobado (APPROVED)</b><span class="lay">flex column · recibo con filas flex space-between</span>Confirma lo que importa: la referencia, cuánto se pagó y adónde llega. Una sola acción clara.</figcaption>
+        </figure>
+
+        <!-- 7 RECHAZADO -->
+        <figure class="mock">
+          <div class="device"><div class="app">
+            <div class="a-sb"><span>9:41</span><i></i></div>
+            <div class="a-top"><span class="a-brand">Molienda</span></div>
+            <div class="a-center" style="justify-content:flex-start;padding-top:18px">
+              <span class="a-badge bad"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></span>
+              <h2 class="a-h2 disp">Pago rechazado</h2>
+              <p class="a-sub">Tu banco no aprobó la transacción. <b style="color:var(--ink)">No se realizó ningún cobro</b> y el producto sigue disponible.</p>
+              <div class="a-receipt">
+                <div class="a-line"><span>Referencia</span><span class="num">TX-3QK7P2</span></div>
+                <div class="a-line"><span>Tarjeta</span><span>VISA •••• 1111</span></div>
+                <div class="a-line"><span>Estado</span><span class="a-chip out">Rechazado</span></div>
+              </div>
+            </div>
+            <div class="a-bar"><div class="a-btn">Intentar con otra tarjeta</div><div class="a-btn sec">Volver al producto</div></div>
+          </div></div>
+          <figcaption><b>4c · Rechazado o error</b><span class="lay">misma plantilla que 4b · dos acciones apiladas</span>La misma pantalla sirve para DECLINED, VOIDED y ERROR; solo cambia el texto. Siempre aclara que no hubo cobro. Reintentar crea una transacción nueva y conserva los datos de entrega.</figcaption>
+        </figure>
+
+        <!-- 8 PRODUCTO ACTUALIZADO -->
+        <figure class="mock">
+          <div class="device"><div class="app">
+            <div class="a-sb"><span>9:41</span><i></i></div>
+            <div class="a-toast"><span class="dot"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><div>Compra confirmada<small>El stock se actualizó: quedan 11</small></div></div>
+            <div class="a-top"><span class="a-back">‹ Catálogo</span><span class="a-secure"><svg class="a-ic" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-lock"/></svg>Pago seguro</span></div>
+            <div class="a-scroll">
+              <div class="a-tile a-hero t1"><svg><use href="#p-grinder"/></svg></div>
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <h1 class="a-h2 disp">Molino manual cerámico</h1>
+                <p class="a-desc">Muelas cerámicas ajustables en 18 pasos, del espresso a la prensa francesa. Capacidad de 30 g.</p>
+              </div>
+              <div class="a-row"><span class="a-pricebig num">$189.900</span><span class="a-chip a-hl">11 disponibles</span></div>
+              <div class="a-qty"><div><b>Cantidad</b><small>Máximo 11</small></div><div class="a-step"><span class="dis">−</span><span class="v num">1</span><span>+</span></div></div>
+            </div>
+            <div class="a-bar">
+              <div class="a-line"><span>Subtotal</span><span class="num">$189.900</span></div>
+              <div class="a-btn"><svg fill="none" stroke="currentColor" stroke-width="2"><use href="#i-card"/></svg>Pagar con tarjeta de crédito</div>
+            </div>
+          </div></div>
+          <figcaption><b>5 · Producto actualizado</b><span class="lay">misma pantalla 1b + toast absoluto arriba</span>El stock se recarga desde la API al volver, y el chip se resalta un momento. El checkout se limpia en Redux y en <code>localStorage</code>.</figcaption>
+        </figure>
+
+      </div>
+    </section>
+
+    <!-- SISTEMA DE DISEÑO -->
+    <section id="diseno">
+      <span class="eyebrow">Definición visual</span>
+      <h2>Sistema de diseño de la app</h2>
+      <p>Son los tokens y componentes que se implementan como variables CSS en <code>frontend/src/styles/tokens.css</code>. Todo el layout se arma con Grid (rejillas y formularios) y Flexbox (filas, barras y apilados), sin posiciones fijas salvo el modal, el backdrop y el toast.</p>
+      <div class="ds">
+        <div class="ds-panel"><h3>Color</h3>
+          <p class="note">Las 6 primeras vienen del manual de marca de la empresa evaluadora (versión 2025, págs. 18-20). El verde menta es el color preferente. El verde lima se usa solo en fondos de íconos e ilustraciones, como pide el manual. Los botones van en menta con texto negro (contraste ≈ 11:1).</p>
+          <div class="sw-grid">
+            <div class="sw"><i style="background:#2c2a29"></i><b>Negro · ink</b><code>#2C2A29 · texto, capa trasera</code></div>
+            <div class="sw"><i style="background:#fafafa"></i><b>Blanco · paper</b><code>#FAFAFA · fondo</code></div>
+            <div class="sw"><i style="background:#b0f2ae"></i><b>Verde menta · mint</b><code>#B0F2AE · botones, marca</code></div>
+            <div class="sw"><i style="background:#00825a"></i><b>Verde selva · accent</b><code>#00825A · foco, éxito, enlaces</code></div>
+            <div class="sw"><i style="background:#99d1fc"></i><b>Azul cielo · sky</b><code>#99D1FC · información</code></div>
+            <div class="sw"><i style="background:#dfff61"></i><b>Verde lima · lime</b><code>#DFFF61 · solo íconos e ilustración</code></div>
+            <div class="sw"><i style="background:#a86a08"></i><b>warn</b><code>#A86A08 · stock bajo</code></div>
+            <div class="sw"><i style="background:#cf3a3a"></i><b>bad</b><code>#CF3A3A · error, rechazo</code></div>
+          </div>
+        </div>
+        <div class="ds-panel"><h3>Tipografía</h3>
+          <div class="type-row"><span>Display · Bricolage Grotesque 700</span><span style="font:700 27px/1.1 'Bricolage Grotesque',sans-serif;letter-spacing:-.025em;color:var(--fg);font-family:'Bricolage Grotesque',sans-serif">Equipo para tu café</span></div>
+          <div class="type-row"><span>Texto · Manrope 500/700</span><span style="font:500 14px/1.45 Manrope,sans-serif;color:var(--fg)">Muelas cerámicas ajustables en 18 pasos.</span></div>
+          <div class="type-row"><span>Cifras · IBM Plex Mono 600</span><span style="font:600 22px 'IBM Plex Mono',monospace;color:var(--fg)">$202.900 · 4242 4242</span></div>
+          <p class="note">Escala: 11.5 · 13.5 · 14 · 19 · 21 · 27 px. Los precios, referencias y números de tarjeta van siempre en mono, con cifras tabulares.</p>
+        </div>
+        <div class="ds-panel"><h3>Componentes y estados</h3>
+          <div class="ds-comp">
+            <div class="app"><span class="cap">Botones</span><div class="a-btn">Pagar $202.900</div><div class="a-btn sec">Volver al producto</div><div class="a-btn dis">Continuar (deshabilitado)</div></div>
+            <div class="app"><span class="cap">Campo de texto</span><div class="a-in">Normal</div><div class="a-in focus">Con foco</div><div class="a-in err">Con error</div><span class="a-err">El CVC tiene 3 dígitos.</span></div>
+            <div class="app"><span class="cap">Stock y marca</span><span class="a-chip">12 disponibles</span><span class="a-chip low">¡Quedan 2!</span><span class="a-chip out">Agotado</span><div class="a-row" style="justify-content:flex-start;gap:14px"><span class="visa sm">VISA</span><span class="mc"><i></i><i></i></span><span class="a-hint">detectado por BIN</span></div></div>
+            <div class="app"><span class="cap">Cantidad</span><div class="a-qty"><div><b>Cantidad</b><small>Máximo 12</small></div><div class="a-step"><span class="dis">−</span><span class="v num">1</span><span>+</span></div></div></div>
+          </div>
+        </div>
+        <div class="two">
+          <div class="ds-panel"><h3>Reglas de layout</h3>
+            <ul class="list acc">
+              <li><b>Grid</b> para el catálogo (2 columnas), los pares de campos (2 o 3 columnas) y la lámina de pasos.</li>
+              <li><b>Flexbox</b> para las filas etiqueta–valor, las barras inferiores, el stepper y el apilado vertical de cada pantalla.</li>
+              <li>Margen lateral de 16 px y espaciado con <code>gap</code> en múltiplos de 4 (8, 12, 16).</li>
+              <li>A partir de 768 px, el catálogo pasa a 3 columnas y el modal a un diálogo centrado de 440 px.</li>
+            </ul></div>
+          <div class="ds-panel"><h3>Principios UX aplicados</h3>
+            <ul class="list acc">
+              <li>La acción principal va abajo, en la zona del pulgar, y todo lo táctil mide al menos 44 px.</li>
+              <li>Se valida al salir de cada campo; el botón se habilita solo con datos válidos.</li>
+              <li>Los textos de error explican cómo corregir, y los de resultado siempre dicen si hubo cobro.</li>
+              <li>El foco queda atrapado en el modal; <code>Esc</code> lo cierra; se respeta <code>prefers-reduced-motion</code>.</li>
+              <li>Imágenes WebP con <code>width</code> y <code>height</code> fijos y <code>loading="lazy"</code>, para que nada salte ni se salga de la pantalla.</li>
+            </ul></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2 VISTA GENERAL -->
+    <section id="vista">
+      <span class="eyebrow">Sistema</span>
+      <h2>Vista general</h2>
+      <p>Una sola distribución de CloudFront sirve la SPA y la API bajo el mismo dominio. Así se obtiene HTTPS sin comprar dominio, no hace falta configurar CORS y los headers de seguridad se ponen en un solo lugar. La tarjeta se tokeniza desde el navegador, por lo que el número y el CVC nunca llegan a nuestro backend.</p>
+      <figure class="figure">
+        <svg viewBox="0 0 860 340" role="img" aria-label="Diagrama de componentes">
+          <!-- browser -> gateway (tokenize) -->
+          <path class="s-line-ext" d="M95 160 V40 H760 V80" marker-end="url(#ar-ext)"/>
+          <rect x="300" y="22" width="300" height="24" rx="12" fill="var(--surface)"/>
+          <text class="tn" x="450" y="38" text-anchor="middle" style="fill:var(--info)">① tokeniza la tarjeta · llave pública</text>
+
+          <rect class="s-box" x="20" y="160" width="150" height="70" rx="10"/>
+          <text class="t" x="95" y="190" text-anchor="middle">Navegador</text>
+          <text class="ts" x="95" y="208" text-anchor="middle">SPA móvil</text>
+
+          <rect class="s-box-acc" x="220" y="160" width="150" height="70" rx="10"/>
+          <text class="t" x="295" y="190" text-anchor="middle">CloudFront</text>
+          <text class="ts" x="295" y="208" text-anchor="middle">HTTPS · headers</text>
+
+          <path class="s-line" d="M170 195 H218" marker-end="url(#ar)"/>
+
+          <rect class="s-box" x="440" y="80" width="170" height="60" rx="10"/>
+          <text class="t" x="525" y="106" text-anchor="middle">S3</text>
+          <text class="ts" x="525" y="124" text-anchor="middle">build de React (privado)</text>
+
+          <rect class="s-box-acc" x="440" y="240" width="170" height="60" rx="10"/>
+          <text class="t" x="525" y="266" text-anchor="middle">EC2 · NestJS API</text>
+          <text class="ts" x="525" y="284" text-anchor="middle">Docker · llaves en env</text>
+
+          <path class="s-line" d="M370 182 C405 182 405 110 438 110" marker-end="url(#ar)"/>
+          <text class="tacc" x="392" y="140">/*</text>
+          <path class="s-line" d="M370 208 C405 208 405 270 438 270" marker-end="url(#ar)"/>
+          <text class="tacc" x="378" y="250">/api/*</text>
+
+          <rect class="s-box-db" x="680" y="240" width="160" height="60" rx="10"/>
+          <text class="t" x="760" y="266" text-anchor="middle">PostgreSQL</text>
+          <text class="ts" x="760" y="284" text-anchor="middle">RDS · db.t4g.micro</text>
+          <path class="s-line" d="M610 270 H678" marker-end="url(#ar)"/>
+
+          <rect class="s-box-ext" x="680" y="80" width="160" height="60" rx="10"/>
+          <text class="t" x="760" y="106" text-anchor="middle">Pasarela de pagos</text>
+          <text class="ts" x="760" y="124" text-anchor="middle">sandbox</text>
+
+          <path class="s-line-ext" d="M590 240 L735 142" marker-end="url(#ar-ext)"/>
+          <text class="tn" x="672" y="200" style="fill:var(--info)">② cobra y consulta</text>
+          <text class="ts" x="672" y="216">llave privada + firma</text>
+        </svg>
+        <figcaption>La llave privada y la de integridad viven solo en el backend. En el navegador solo está la llave pública.</figcaption>
+      </figure>
+    </section>
+
+    <!-- 3 SECUENCIA -->
+    <section id="secuencia">
+      <span class="eyebrow">Paso a paso</span>
+      <h2>Secuencia de pago</h2>
+      <p>El cobro es asíncrono: el backend responde <code>202</code> enseguida y el front consulta el estado cada 2-3 segundos. Si el usuario refresca, retoma el polling con el <code>transactionId</code> guardado.</p>
+      <figure class="figure">
+        <svg viewBox="0 0 860 640" role="img" aria-label="Diagrama de secuencia del pago">
+          <g text-anchor="middle">
+            <rect class="s-box" x="40" y="14" width="140" height="38" rx="8"/><text class="t" x="110" y="38">Front (React)</text>
+            <rect class="s-box-acc" x="270" y="14" width="140" height="38" rx="8"/><text class="t" x="340" y="38">Backend</text>
+            <rect class="s-box-db" x="480" y="14" width="120" height="38" rx="8"/><text class="t" x="540" y="38">PostgreSQL</text>
+            <rect class="s-box-ext" x="670" y="14" width="160" height="38" rx="8"/><text class="t" x="750" y="38">Pasarela</text>
+          </g>
+          <line class="s-life" x1="110" y1="52" x2="110" y2="630"/>
+          <line class="s-life" x1="340" y1="52" x2="340" y2="630"/>
+          <line class="s-life" x1="540" y1="52" x2="540" y2="630"/>
+          <line class="s-life" x1="750" y1="52" x2="750" y2="630"/>
+
+          <text class="ts" x="20" y="80">Al abrir el checkout</text>
+          <path class="s-line" d="M110 96 H336" marker-end="url(#ar)"/><text class="tm" x="122" y="90">GET /checkout/config</text>
+          <path class="s-line" d="M340 122 H746" marker-end="url(#ar)"/><text class="tm" x="352" y="116">GET /merchants/{public_key}</text>
+          <path class="s-ret" d="M750 148 H344" marker-end="url(#ar)"/><text class="tmm" x="560" y="142">2 tokens de aceptación</text>
+          <path class="s-ret" d="M340 174 H114" marker-end="url(#ar)"/><text class="tmm" x="122" y="168">tarifas + tokens + links</text>
+
+          <text class="ts" x="20" y="208">Paso 2 · Continuar</text>
+          <path class="s-line-ext" d="M110 224 H746" marker-end="url(#ar-ext)"/><text class="tm" x="122" y="218" style="fill:var(--info)">POST /tokens/cards · llave pública · número, CVC, fecha</text>
+          <path class="s-ret" d="M750 250 H114" marker-end="url(#ar)"/><text class="tmm" x="122" y="244">tok_… · brand · last_four</text>
+
+          <text class="ts" x="20" y="284">Paso 3 · Pagar</text>
+          <path class="s-line" d="M110 300 H336" marker-end="url(#ar)"/><text class="tm" x="122" y="294">POST /transactions</text>
+          <path class="s-line" d="M340 326 H536" marker-end="url(#ar)"/><text class="tmm" x="350" y="320">INSERT tx PENDING + entrega</text>
+          <path class="s-ret" d="M340 352 H114" marker-end="url(#ar)"/><text class="tmm" x="122" y="346">201 · id + reference + montos</text>
+          <path class="s-line" d="M110 378 H336" marker-end="url(#ar)"/><text class="tm" x="122" y="372">POST /transactions/:id/payment</text>
+          <path class="s-line-ext" d="M340 404 H746" marker-end="url(#ar-ext)"/><text class="tm" x="352" y="398" style="fill:var(--info)">POST /transactions · llave privada · firma SHA256</text>
+          <path class="s-ret" d="M340 430 H114" marker-end="url(#ar)"/><text class="tmm" x="122" y="424">202 · PENDING</text>
+
+          <rect x="24" y="450" width="820" height="170" rx="10" fill="none" stroke="var(--accent)" stroke-width="1.2" stroke-dasharray="6 4"/>
+          <rect x="24" y="450" width="260" height="22" rx="6" fill="var(--accent)"/>
+          <text x="34" y="465" style="fill:var(--surface);font:600 11.5px var(--f-mono)">loop · 2, 2, 3, 5 s… (máx. ~60 s)</text>
+          <path class="s-line" d="M110 496 H336" marker-end="url(#ar)"/><text class="tm" x="122" y="490">GET /transactions/:id</text>
+          <path class="s-line-ext" d="M340 522 H746" marker-end="url(#ar-ext)"/><text class="tm" x="352" y="516" style="fill:var(--info)">GET /transactions/{id}</text>
+          <path class="s-line" d="M340 552 H536" marker-end="url(#ar)"/><text class="tmm" x="350" y="546">finaliza: estado, stock, entrega</text>
+          <text class="ts" x="350" y="568">(una sola transacción SQL, idempotente)</text>
+          <path class="s-ret" d="M340 598 H114" marker-end="url(#ar)"/><text class="tmm" x="122" y="592">APPROVED / DECLINED / ERROR</text>
+        </svg>
+        <figcaption>No hay webhook: el dashboard donde se configura pide VPN y no es accesible. El polling es cada 2 s y luego se espacia (2, 2, 3, 5 s…), con un límite de unos 60 s; si se alcanza, se muestra «Tu pago sigue en proceso» con un botón para volver a consultar.</figcaption>
+      </figure>
+    </section>
+
+    <!-- 4 SANDBOX -->
+    <section id="sandbox">
+      <span class="eyebrow">Probado de verdad · 1 dic 2026</span>
+      <h2>Hallazgos del sandbox</h2>
+      <p>Antes de diseñar ejecutamos el flujo completo contra el sandbox. Estos resultados condicionan la arquitectura.</p>
+      <div class="cards">
+        <div class="card"><div class="k"><span class="dot ok"></span>Flujo completo OK</div><p>Los términos, la tokenización, el cobro con firma y la consulta funcionan. La tarjeta <strong>4242 4242 4242 4242</strong> quedó <strong>APPROVED</strong> en la primera consulta.</p></div>
+        <div class="card"><div class="k"><span class="dot bad"></span>Sandbox inestable</div><p><code>POST /transactions</code> falló <strong>3 de 5 veces</strong>: un timeout de lectura y dos <strong>504 de CloudFront tras 30 s</strong>, que llegan como HTML y no como JSON.</p></div>
+        <div class="card"><div class="k"><span class="dot warn"></span>Sin cobro fantasma</div><p>Después del 504, la búsqueda por <code>reference</code> salió vacía. Aun así, <strong>siempre hay que consultar por la referencia</strong> antes de marcar <code>ERROR</code>.</p></div>
+        <div class="card"><div class="k"><span class="dot info"></span>Dos aceptaciones</div><p><code>/merchants</code> devuelve <strong>presigned_acceptance</strong> y <strong>presigned_personal_data_auth</strong>. Hay que enviar las dos al crear el cobro.</p></div>
+        <div class="card"><div class="k"><span class="dot warn"></span>MasterCard de prueba</div><p>La <strong>5555 5555 5555 4444</strong> responde <strong>422</strong> («no aceptada en pruebas»). El logo MC se detecta en el front, pero para pagar hay que usar las tarjetas documentadas.</p></div>
+        <div class="card"><div class="k"><span class="dot info"></span>Errores tipados</div><p>Formato: <code>422 {error:{type:"INPUT_VALIDATION_ERROR", messages:{…}}}</code>. El adaptador lo traduce a errores de dominio.</p></div>
+      </div>
+      <h3>Qué llave se usa en cada llamada</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Paso</th><th>Llamada a la pasarela</th><th>Quién la hace</th><th>Llave</th></tr></thead>
+        <tbody>
+          <tr><td>1 · Términos</td><td class="mono">GET /merchants/{public_key}</td><td>Backend (en <code>/checkout/config</code>)</td><td>Pública, en la URL</td></tr>
+          <tr><td>2 · Tokenizar</td><td class="mono">POST /tokens/cards</td><td>Navegador</td><td>Pública</td></tr>
+          <tr><td>3 · Cobrar</td><td class="mono">POST /transactions</td><td>Backend</td><td>Privada + <b>firma de integridad</b></td></tr>
+          <tr><td>4 · Estado</td><td class="mono">GET /transactions/{id}</td><td>Backend</td><td>Ninguna</td></tr>
+          <tr><td>— · Buscar por referencia</td><td class="mono">GET /transactions?reference=…</td><td>Backend, tras un timeout</td><td>Privada</td></tr>
+        </tbody>
+      </table></div>
+      <div class="cards">
+        <div class="card"><div class="k"><span class="dot ok"></span>Firma de integridad</div><p><code>signature = SHA256(reference + amount_in_cents + currency + integrity_key)</code>. Se calcula solo en el backend; la llave de integridad nunca sale del servidor.</p></div>
+        <div class="card"><div class="k"><span class="dot info"></span>Variables de entorno</div><p><code>PAYMENT_API_URL</code>, <code>PAYMENT_PUBLIC_KEY</code>, <code>PAYMENT_PRIVATE_KEY</code>, <code>PAYMENT_INTEGRITY_KEY</code>, <code>BASE_FEE_IN_CENTS</code>, <code>DELIVERY_FEE_IN_CENTS</code>, <code>DATABASE_URL</code>. Las URLs y las llaves van fuera del código.</p></div>
+      </div>
+    </section>
+
+    <!-- 5 DATOS -->
+    <section id="datos">
+      <span class="eyebrow">PostgreSQL</span>
+      <h2>Modelo de datos</h2>
+      <p>Cuatro tablas, que son las cuatro entidades exigidas. Todos los montos son enteros en centavos y los calcula el backend; el front nunca envía precios.</p>
+      <figure class="figure">
+        <svg viewBox="0 0 860 430" role="img" aria-label="Diagrama entidad-relación">
+          <!-- relations -->
+          <path class="s-line" d="M250 62 H280 V102 H308"/>
+          <text class="tacc" x="256" y="56">1</text><text class="tacc" x="292" y="96">N</text>
+          <path class="s-line" d="M612 62 H582 V122 H552"/>
+          <text class="tacc" x="598" y="56">1</text><text class="tacc" x="558" y="116">N</text>
+          <path class="s-line" d="M552 82 H572 V262 H610"/>
+          <text class="tacc" x="556" y="76">1</text><text class="tacc" x="596" y="256">1</text>
+
+          <!-- products -->
+          <g>
+            <rect class="s-box" x="20" y="20" width="230" height="212" rx="8"/>
+            <path class="hdr" d="M28 20 H242 a8 8 0 0 1 8 8 V52 H20 V28 a8 8 0 0 1 8 -8 z"/>
+            <text class="hdr-t" x="34" y="41">products</text>
+            <text class="tm" x="34" y="66">id</text><text class="tmm" x="240" y="66" text-anchor="end">uuid PK</text>
+            <text class="tm" x="34" y="86">sku</text><text class="tmm" x="240" y="86" text-anchor="end">unique</text>
+            <text class="tm" x="34" y="106">name</text>
+            <text class="tm" x="34" y="126">description</text>
+            <text class="tm" x="34" y="146">image_url</text>
+            <text class="tm" x="34" y="166">price_in_cents</text><text class="tmm" x="240" y="166" text-anchor="end">int</text>
+            <text class="tm" x="34" y="186">currency</text><text class="tmm" x="240" y="186" text-anchor="end">COP</text>
+            <text class="tm" x="34" y="206">stock</text><text class="tmm" x="240" y="206" text-anchor="end">≥ 0</text>
+            <text class="tmm" x="34" y="226">created_at · updated_at</text>
+          </g>
+          <!-- transactions -->
+          <g>
+            <rect class="s-box-acc" x="310" y="20" width="240" height="352" rx="8"/>
+            <path class="hdr" d="M318 20 H542 a8 8 0 0 1 8 8 V52 H310 V28 a8 8 0 0 1 8 -8 z"/>
+            <text class="hdr-t" x="324" y="41">transactions</text>
+            <text class="tm" x="324" y="66">id</text><text class="tmm" x="540" y="66" text-anchor="end">uuid PK</text>
+            <text class="tm" x="324" y="86">reference</text><text class="tmm" x="540" y="86" text-anchor="end">unique · nº tx</text>
+            <text class="tm" x="324" y="106">product_id</text><text class="tmm" x="540" y="106" text-anchor="end">FK</text>
+            <text class="tm" x="324" y="126">customer_id</text><text class="tmm" x="540" y="126" text-anchor="end">FK</text>
+            <text class="tm" x="324" y="146">quantity</text><text class="tmm" x="540" y="146" text-anchor="end">&gt; 0</text>
+            <text class="tm" x="324" y="166">product_amount_in_cents</text>
+            <text class="tm" x="324" y="186">base_fee_in_cents</text>
+            <text class="tm" x="324" y="206">delivery_fee_in_cents</text>
+            <text class="tm" x="324" y="226">total_amount_in_cents</text>
+            <text class="tm" x="324" y="246">currency</text>
+            <text class="tm" x="324" y="266">status</text><text class="tmm" x="540" y="266" text-anchor="end">enum</text>
+            <text class="tm" x="324" y="286">status_message</text><text class="tmm" x="540" y="286" text-anchor="end">null</text>
+            <text class="tm" x="324" y="306">gateway_transaction_id</text><text class="tmm" x="540" y="306" text-anchor="end">unique</text>
+            <text class="tm" x="324" y="326">card_brand · card_last_four</text>
+            <text class="tmm" x="324" y="352">created · updated · finalized_at</text>
+          </g>
+          <!-- customers -->
+          <g>
+            <rect class="s-box" x="612" y="20" width="230" height="132" rx="8"/>
+            <path class="hdr" d="M620 20 H834 a8 8 0 0 1 8 8 V52 H612 V28 a8 8 0 0 1 8 -8 z"/>
+            <text class="hdr-t" x="626" y="41">customers</text>
+            <text class="tm" x="626" y="66">id</text><text class="tmm" x="832" y="66" text-anchor="end">uuid PK</text>
+            <text class="tm" x="626" y="86">email</text><text class="tmm" x="832" y="86" text-anchor="end">unique</text>
+            <text class="tm" x="626" y="106">full_name</text>
+            <text class="tm" x="626" y="126">phone_number</text>
+            <text class="tmm" x="626" y="146">created_at · updated_at</text>
+          </g>
+          <!-- deliveries -->
+          <g>
+            <rect class="s-box" x="612" y="200" width="230" height="212" rx="8"/>
+            <path class="hdr" d="M620 200 H834 a8 8 0 0 1 8 8 V232 H612 V208 a8 8 0 0 1 8 -8 z"/>
+            <text class="hdr-t" x="626" y="221">deliveries</text>
+            <text class="tm" x="626" y="246">id</text><text class="tmm" x="832" y="246" text-anchor="end">uuid PK</text>
+            <text class="tm" x="626" y="266">transaction_id</text><text class="tmm" x="832" y="266" text-anchor="end">FK unique</text>
+            <text class="tm" x="626" y="286">product_id · customer_id</text>
+            <text class="tm" x="626" y="306">recipient_name</text>
+            <text class="tm" x="626" y="326">phone_number</text>
+            <text class="tm" x="626" y="346">address_line</text>
+            <text class="tm" x="626" y="366">city · region · postal</text>
+            <text class="tm" x="626" y="386">status · status_reason</text><text class="tmm" x="832" y="386" text-anchor="end">enum</text>
+            <text class="tmm" x="626" y="406">created_at · updated_at</text>
+          </g>
+        </svg>
+        <figcaption>De la tarjeta solo se guardan la <strong>marca</strong> y los <strong>últimos 4 dígitos</strong>. El token, el número y el CVC nunca se persisten.</figcaption>
+      </figure>
+      <h3>Reglas de cada tabla</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Tabla</th><th>Campo</th><th>Regla</th></tr></thead>
+        <tbody>
+          <tr><td class="mono" rowspan="3">products</td><td class="mono">price_in_cents</td><td>Entero en centavos de COP, como lo pide la pasarela. <b>Nunca floats.</b> $189.900 se guarda como <code>18990000</code>.</td></tr>
+          <tr><td class="mono">stock</td><td><code>CHECK (stock &gt;= 0)</code>: la base de datos impide un stock negativo aunque falle el código.</td></tr>
+          <tr><td class="mono">sku · image_url</td><td><code>sku</code> único. La imagen va en WebP, con tamaño fijo.</td></tr>
+          <tr><td class="mono">customers</td><td class="mono">email</td><td>Único. Se hace <em>upsert</em> por email: si el cliente vuelve a comprar, se actualizan sus datos en vez de duplicarlo.</td></tr>
+          <tr><td class="mono" rowspan="6">transactions</td><td class="mono">reference</td><td>Única. Es el <b>número de transacción</b> que ve el cliente (<code>TX-8F2K91</code>) y el que se envía a la pasarela; sirve para buscarla si hay un timeout.</td></tr>
+          <tr><td class="mono">quantity</td><td><code>CHECK (quantity &gt; 0)</code>.</td></tr>
+          <tr><td class="mono">*_amount_in_cents · *_fee_in_cents</td><td>Los calcula el backend: producto = precio × cantidad; tarifa base y envío salen de variables de entorno; total = la suma. Se guardan los cuatro para que el recibo no cambie si después cambian los precios.</td></tr>
+          <tr><td class="mono">status · status_message</td><td>Enum <code>PENDING | APPROVED | DECLINED | VOIDED | ERROR</code>; el mensaje viene de la pasarela.</td></tr>
+          <tr><td class="mono">gateway_transaction_id</td><td>Único y nulo hasta que la pasarela crea el cobro. Si ya tiene valor, pagar de nuevo responde <code>PAYMENT_IN_PROGRESS</code>.</td></tr>
+          <tr><td class="mono">card_brand · card_last_four · finalized_at</td><td>Lo único que se guarda de la tarjeta. <code>finalized_at</code> se llena cuando el estado pasa a ser final.</td></tr>
+          <tr><td class="mono" rowspan="2">deliveries</td><td class="mono">transaction_id</td><td>Único: una entrega por transacción.</td></tr>
+          <tr><td class="mono">status · status_reason</td><td>Enum <code>PENDING | ASSIGNED | ON_HOLD | CANCELLED</code>. El motivo es legible; por ejemplo, «Sin stock al confirmar el pago; requiere reembolso».</td></tr>
+          <tr><td class="mono">todas</td><td class="mono">id · created_at · updated_at</td><td><code>uuid</code> como clave primaria y marcas de tiempo <code>timestamptz</code>.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- 6 ESTADOS -->
+    <section id="estados">
+      <span class="eyebrow">Reglas de negocio</span>
+      <h2>Estados de la transacción</h2>
+      <p>Una <b>transacción</b> es el registro de <b>un intento de compra</b>. Nace en <b>PENDING</b> cuando el cliente pulsa «Pagar» y termina en uno de cuatro estados finales. Una vez ahí ya no cambia nunca. Cada estado decide tres cosas: qué pasa con el <b>stock</b>, qué pasa con la <b>entrega</b> y qué ve el <b>cliente</b>.</p>
+      <figure class="figure">
+        <svg viewBox="0 0 860 260" role="img" aria-label="Máquina de estados">
+          <rect class="s-warn" x="30" y="108" width="160" height="46" rx="23"/>
+          <text class="twarn" x="110" y="136" text-anchor="middle">PENDING</text>
+          <text class="ts" x="110" y="176" text-anchor="middle">al crear la transacción</text>
+
+          <path class="s-line" d="M190 124 C300 124 330 40 448 40" marker-end="url(#ar-ok)" style="stroke:var(--ok)"/>
+          <path class="s-line" d="M190 128 C300 128 330 100 448 100" marker-end="url(#ar-bad)" style="stroke:var(--bad)"/>
+          <path class="s-line" d="M190 134 C300 134 330 160 448 160" marker-end="url(#ar)"/>
+          <path class="s-line" d="M190 140 C300 140 330 220 448 220" marker-end="url(#ar)"/>
+
+          <rect class="s-ok" x="450" y="20" width="150" height="40" rx="20"/><text class="tok" x="525" y="45" text-anchor="middle">APPROVED</text>
+          <rect class="s-bad" x="450" y="80" width="150" height="40" rx="20"/><text class="tbad" x="525" y="105" text-anchor="middle">DECLINED</text>
+          <rect class="s-box" x="450" y="140" width="150" height="40" rx="20"/><text class="tm" x="525" y="165" text-anchor="middle" style="font-weight:600">VOIDED</text>
+          <rect class="s-box" x="450" y="200" width="150" height="40" rx="20"/><text class="tm" x="525" y="225" text-anchor="middle" style="font-weight:600">ERROR</text>
+
+          <text class="tn" x="620" y="38">stock − qty · entrega → ASSIGNED</text><text class="ts" x="620" y="54">si se agotó: entrega → ON_HOLD</text>
+          <text class="tn" x="620" y="98">stock intacto</text><text class="ts" x="620" y="114">entrega → CANCELLED</text>
+          <text class="tn" x="620" y="158">stock intacto</text><text class="ts" x="620" y="174">entrega → CANCELLED</text>
+          <text class="tn" x="620" y="218">stock intacto · falla técnica</text><text class="ts" x="620" y="234">entrega → CANCELLED</text>
+        </svg>
+      </figure>
+
+      <h3>Cada estado en detalle</h3>
+      <div class="tbl"><table class="states">
+        <thead><tr><th>Estado</th><th>Qué significa</th><th>Cuándo ocurre</th><th>Stock</th><th>Entrega</th><th>Qué ve el cliente</th></tr></thead>
+        <tbody>
+          <tr><td><span class="st warn">PENDING</span></td><td>El intento existe, pero todavía no hay respuesta final del banco.</td><td>Desde que el cliente pulsa «Pagar» hasta que la pasarela responde. Normalmente dura 1-5 s.</td><td>No se toca</td><td><span class="st">PENDING</span></td><td>«Procesando tu pago…» con un spinner</td></tr>
+          <tr><td><span class="st ok">APPROVED</span></td><td>El banco aprobó el pago y el dinero se cobró.</td><td>La pasarela responde APPROVED. En sandbox, con la tarjeta <code>4242 4242 4242 4242</code>.</td><td><b>− cantidad</b></td><td><span class="st ok">ASSIGNED</span><br><span class="note">(ON_HOLD si se agotó)</span></td><td>«¡Pago aprobado!», la referencia y la dirección de entrega</td></tr>
+          <tr><td><span class="st bad">DECLINED</span></td><td>El banco rechazó el pago: fondos insuficientes, tarjeta bloqueada, datos inválidos…</td><td>La pasarela responde DECLINED. En sandbox, con la tarjeta de rechazo.</td><td>No se toca</td><td><span class="st bad">CANCELLED</span></td><td>«Pago rechazado», el motivo y el botón «Intentar con otra tarjeta»</td></tr>
+          <tr><td><span class="st">VOIDED</span></td><td>La pasarela anuló el pago. Nuestra app nunca anula; solo lo registramos si llega así.</td><td>Es raro en este flujo; lo manejamos para no dejar un caso sin cubrir.</td><td>No se toca</td><td><span class="st bad">CANCELLED</span></td><td>«El pago fue anulado. No se realizó ningún cobro»</td></tr>
+          <tr><td><span class="st bad">ERROR</span></td><td>Falla técnica: la pasarela respondió ERROR, o no respondió y tampoco encontramos la transacción al buscarla por <code>reference</code>.</td><td>Por ejemplo, los 504 del sandbox que vimos en las pruebas.</td><td>No se toca</td><td><span class="st bad">CANCELLED</span></td><td>«No pudimos procesar el pago. No se te cobró nada» y el botón «Reintentar»</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="two">
+        <div class="card"><h3>¿Quién decide cada estado?</h3>
+          <ul class="list acc">
+            <li><b>APPROVED, DECLINED y VOIDED</b> los decide <b>solo la pasarela</b>. Nuestro backend copia lo que ella responde y nunca inventa un «aprobado».</li>
+            <li><b>ERROR</b> lo pone nuestro backend, y solo cuando la llamada falló <b>y</b> la búsqueda por <code>reference</code> confirma que la pasarela no creó nada, es decir, que no hubo cobro.</li>
+            <li><b>PENDING</b> lo crea nuestro backend al iniciar la compra.</li>
+          </ul></div>
+        <div class="card"><h3>Reglas que nunca se rompen</h3>
+          <ul class="list acc">
+            <li><b>Inmutables:</b> un estado final no vuelve a PENDING ni cambia a otro final.</li>
+            <li><b>Idempotente:</b> si dos consultas detectan el resultado a la vez, solo la primera descuenta el stock; la segunda ve que ya terminó y no hace nada.</li>
+            <li><b>Reintentar = transacción nueva:</b> tras DECLINED o ERROR, «Reintentar» crea otra transacción con otra referencia. La anterior queda como historial.</li>
+          </ul></div>
+      </div>
+
+      <h3>Estados de la entrega</h3>
+      <p>La entrega nace junto con la transacción y su estado depende del resultado del pago.</p>
+      <div class="tbl"><table class="states">
+        <thead><tr><th>Estado</th><th>Qué significa</th><th>Cuándo</th></tr></thead>
+        <tbody>
+          <tr><td><span class="st">PENDING</span></td><td>Los datos de envío están guardados, pero el pago aún no se resuelve.</td><td>Al crear la transacción.</td></tr>
+          <tr><td><span class="st ok">ASSIGNED</span></td><td>El producto quedó asignado al cliente y se enviará.</td><td>Pago APPROVED y stock descontado.</td></tr>
+          <tr><td><span class="st warn">ON_HOLD</span></td><td>El cliente pagó, pero el producto se agotó mientras pagaba. Requiere reembolso manual.</td><td>Pago APPROVED, pero el <code>UPDATE</code> del stock afectó 0 filas (caso borde, ver abajo).</td></tr>
+          <tr><td><span class="st bad">CANCELLED</span></td><td>No se enviará nada.</td><td>Pago DECLINED, VOIDED o ERROR.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Tres ejemplos paso a paso</h3>
+      <div class="cards">
+        <div class="card"><div class="k"><span class="dot ok"></span>Compra exitosa</div>
+          <ol class="steps">
+            <li>Stock 12. El cliente pide 1 y pulsa «Pagar» → <span class="st warn">PENDING</span></li>
+            <li>El backend envía el cobro a la pasarela.</li>
+            <li>2 s después, el polling pregunta → la pasarela dice APPROVED.</li>
+            <li>En una sola operación: <span class="st ok">APPROVED</span>, stock 12 → <b>11</b> y entrega <span class="st ok">ASSIGNED</span>.</li>
+            <li>El cliente ve «¡Pago aprobado!» y vuelve al producto con 11 en stock.</li>
+          </ol></div>
+        <div class="card"><div class="k"><span class="dot bad"></span>Tarjeta rechazada</div>
+          <ol class="steps">
+            <li>Stock 12. El cliente pulsa «Pagar» → <span class="st warn">PENDING</span></li>
+            <li>La pasarela responde DECLINED.</li>
+            <li><span class="st bad">DECLINED</span>, el stock sigue en <b>12</b> y la entrega pasa a <span class="st bad">CANCELLED</span>.</li>
+            <li>El cliente ve «Pago rechazado» y puede intentar con otra tarjeta, lo que crea una transacción nueva.</li>
+          </ol></div>
+        <div class="card"><div class="k"><span class="dot warn"></span>La pasarela no responde</div>
+          <ol class="steps">
+            <li>El cliente pulsa «Pagar» → <span class="st warn">PENDING</span></li>
+            <li>El cobro devuelve 504 después de 30 s, como vimos en el sandbox.</li>
+            <li>El backend busca por <code>reference</code>. Si <b>no existe</b>, no hubo cobro → <span class="st bad">ERROR</span>. Si <b>existe</b>, sigue en PENDING y el polling obtiene el resultado real.</li>
+            <li>El cliente ve «No se te cobró nada» y puede reintentar.</li>
+          </ol></div>
+      </div>
+
+      <h3>Regla del stock (decidida)</h3>
+      <div class="two">
+        <div class="card"><h3>Cuándo y cómo se descuenta</h3>
+          <ul class="list acc">
+            <li>Solo cuando el pago queda <b>APPROVED</b>, en la misma transacción SQL que finaliza la transacción y la entrega.</li>
+            <li>Se valida dos veces antes de cobrar: al crear la transacción y antes de enviar el cobro. Si no alcanza, responde <b>409</b> y no se cobra.</li>
+          </ul>
+<pre class="tree" style="margin-top:6px">UPDATE products
+SET stock = stock - :qty, updated_at = now()
+WHERE id = :productId AND stock &gt;= :qty;</pre>
+        </div>
+        <div class="card"><h3>Caso borde: pagado pero agotado</h3>
+          <p>Dos clientes pagan las últimas unidades a la vez y el <code>UPDATE</code> del segundo afecta 0 filas.</p>
+          <ul class="list bad">
+            <li>La transacción queda <b>APPROVED</b>, porque es lo que dijo la pasarela.</li>
+            <li>La entrega pasa a <b>ON_HOLD</b>, con el motivo «requiere reembolso».</li>
+            <li>El stock nunca queda negativo (<code>CHECK stock &gt;= 0</code>).</li>
+            <li>Se escribe un log <code>warn</code> con la referencia y el front avisa al cliente.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7 API -->
+    <section id="api">
+      <span class="eyebrow">Prefijo /api/v1 · Swagger en /api/docs</span>
+      <h2>API REST</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>Método</th><th>Ruta</th><th>Qué hace</th><th>Códigos</th></tr></thead>
+        <tbody>
+          <tr><td><span class="m get">GET</span></td><td class="mono">/products</td><td>Lista los productos con su stock.</td><td class="codes">200</td></tr>
+          <tr><td><span class="m get">GET</span></td><td class="mono">/products/:id</td><td>Detalle de un producto.</td><td class="codes">200 · 404</td></tr>
+          <tr><td><span class="m get">GET</span></td><td class="mono">/checkout/config</td><td>Tarifas, llave pública, los dos tokens de aceptación y los links de los términos (en caché).</td><td class="codes">200 · 502</td></tr>
+          <tr><td><span class="m post">POST</span></td><td class="mono">/transactions</td><td>Valida el stock, hace <em>upsert</em> del cliente y crea la transacción y la entrega en <b>PENDING</b>. </td><td class="codes">201 · 400 · 404 · 409</td></tr>
+          <tr><td><span class="m post">POST</span></td><td class="mono">/transactions/:id/payment</td><td>Envía el cobro a la pasarela con el token de tarjeta, las cuotas y la firma.</td><td class="codes">202 · 400 · 404 · 409 · 422</td></tr>
+          <tr><td><span class="m get">GET</span></td><td class="mono">/transactions/:id</td><td>Devuelve el estado. Si está PENDING, lo sincroniza con la pasarela y finaliza si ya hay resultado.</td><td class="codes">200 · 404</td></tr>
+          <tr><td><span class="m get">GET</span></td><td class="mono">/customers/:id</td><td>Datos del cliente.</td><td class="codes">200 · 404</td></tr>
+          <tr><td><span class="m get">GET</span></td><td class="mono">/deliveries/:id</td><td>Estado de la entrega.</td><td class="codes">200 · 404</td></tr>        </tbody>
+      </table></div>
+      <div class="two">
+        <div class="card"><h3>Validaciones de la vida real</h3>
+          <ul class="list acc">
+            <li>El servidor calcula el monto; el precio del front se ignora.</li>
+            <li>El cliente elige la cantidad. El backend la valida (entero ≥ 1 y ≤ stock); si no alcanza, responde 409 con el stock disponible.</li>
+            <li>Las tarifas son fijas por compra y salen de variables de entorno: <code>BASE_FEE_IN_CENTS=300000</code> y <code>DELIVERY_FEE_IN_CENTS=1000000</code>.</li>
+            <li>DTOs con <code>whitelist</code> y <code>forbidNonWhitelisted</code>.</li>
+            <li>Un doble clic en «Pagar» no cobra dos veces: la transacción ya enviada responde 409 y el botón se deshabilita.</li>
+          </ul></div>
+        <div class="card"><h3>Seguridad (bonus OWASP)</h3>
+          <ul class="list acc">
+            <li><code>helmet</code>, rate limiting y un tamaño máximo para el body.</li>
+            <li>HSTS y CSP desde la Response Headers Policy de CloudFront.</li>
+            <li>Las llaves van en variables de entorno, con un <code>.env.example</code> sin valores.</li>
+            <li>Verificación con Mozilla Observatory.</li>
+          </ul></div>
+      </div>
+    </section>
+
+    <!-- ERRORES -->
+    <section id="errores">
+      <span class="eyebrow">Contrato back → front</span>
+      <h2>Catálogo de errores</h2>
+      <p>Todos los errores de la API tienen <b>la misma forma</b>. El front decide qué mostrar según el <code>code</code>, que es estable y en inglés. El <code>message</code> viene en español y sirve como texto de respaldo y para depurar. <code>details</code> solo aparece cuando aporta datos útiles.</p>
+
+      <div class="stack">
+        <div class="card"><h3>Forma de toda respuesta de error</h3>
+<pre class="code">HTTP/1.1 409 Conflict
+{
+  "error": {
+    "code": "OUT_OF_STOCK",
+    "message": "Solo quedan 2 unidades de este producto.",
+    "details": { "available": 2, "requested": 3 }
+  }
+}</pre></div>
+        <div class="card"><h3>Error de validación (varios campos)</h3>
+<pre class="code">HTTP/1.1 400 Bad Request
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Revisa los datos enviados.",
+    "details": {
+      "fields": [
+        { "field": "customer.email", "message": "Email inválido." },
+        { "field": "quantity", "message": "Debe ser un entero mayor o igual a 1." }
+      ]
+    }
+  }
+}</pre></div>
+      </div>
+
+      <div class="callout" style="border-left-color:var(--accent);background:var(--accent-soft)"><b>No son errores:</b> un pago <span class="st bad">DECLINED</span>, <span class="st">VOIDED</span> o <span class="st bad">ERROR</span> llega como <code>200</code>/<code>202</code> con <code>{ "status": "DECLINED", "statusMessage": "…" }</code>. Es un resultado del negocio y el front lo muestra en la pantalla de resultado, no como un error de la petición.</div>
+
+      <h3>Errores de la API</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>code</th><th>HTTP</th><th>Dónde</th><th>Cuándo ocurre</th><th>details</th><th>Qué hace el front</th></tr></thead>
+        <tbody>
+          <tr><td class="mono"><b>VALIDATION_ERROR</b></td><td class="codes">400</td><td class="mono">Todos los POST</td><td>Falta un campo, el formato no es válido (email, teléfono) o la cantidad no es un entero ≥ 1. Lo detecta el DTO.</td><td class="mono">fields[]</td><td>Marca cada campo con su mensaje. En la práctica no debería pasar, porque el front valida antes.</td></tr>
+          <tr><td class="mono"><b>PRODUCT_NOT_FOUND</b></td><td class="codes">404</td><td class="mono">GET /products/:id<br>POST /transactions</td><td>El id del producto no existe.</td><td>—</td><td>«Este producto ya no está disponible» y vuelve al catálogo.</td></tr>
+          <tr><td class="mono"><b>TRANSACTION_NOT_FOUND</b></td><td class="codes">404</td><td class="mono">GET /transactions/:id<br>POST …/:id/payment</td><td>El id no existe, por ejemplo un <code>transactionId</code> viejo guardado en <code>localStorage</code>.</td><td>—</td><td>Limpia el checkout guardado y vuelve al catálogo sin mostrar error.</td></tr>
+          <tr><td class="mono"><b>CUSTOMER_NOT_FOUND</b><br><b>DELIVERY_NOT_FOUND</b></td><td class="codes">404</td><td class="mono">GET /customers/:id<br>GET /deliveries/:id</td><td>El id no existe.</td><td>—</td><td>No los usa el flujo de compra; existen para la API.</td></tr>
+          <tr><td class="mono"><b>OUT_OF_STOCK</b></td><td class="codes">409</td><td class="mono">POST /transactions<br>POST …/:id/payment</td><td>La cantidad pedida supera el stock actual. Se valida al crear la transacción y otra vez antes de cobrar.</td><td class="mono">available, requested</td><td>Recarga el stock, ajusta el selector al máximo y muestra «Solo quedan X». Si es 0: «Se agotó».</td></tr>
+          <tr><td class="mono"><b>TRANSACTION_NOT_PENDING</b></td><td class="codes">409</td><td class="mono">POST …/:id/payment</td><td>La transacción ya terminó (APPROVED, DECLINED…) y no se puede volver a pagar.</td><td class="mono">status</td><td>Va directo a la pantalla de resultado con ese estado. Nunca cobra dos veces.</td></tr>
+          <tr><td class="mono"><b>PAYMENT_IN_PROGRESS</b></td><td class="codes">409</td><td class="mono">POST …/:id/payment</td><td>El cobro ya se envió a la pasarela (doble clic, o reintento después de recargar).</td><td class="mono">status</td><td>Sigue con el polling en la pantalla «En proceso».</td></tr>
+          <tr><td class="mono"><b>PAYMENT_DATA_REJECTED</b></td><td class="codes">422</td><td class="mono">POST …/:id/payment</td><td>La pasarela rechazó la solicitud antes de cobrar: token de tarjeta vencido o inválido, o tokens de aceptación inválidos. La transacción pasa a ERROR.</td><td class="mono">gatewayMessages</td><td>«Revisa los datos de tu tarjeta» y vuelve al paso de la tarjeta. Reintentar crea una transacción nueva.</td></tr>
+          <tr><td class="mono"><b>PAYMENT_GATEWAY_UNAVAILABLE</b></td><td class="codes">502</td><td class="mono">GET /checkout/config</td><td>La pasarela no responde y no se pueden obtener los tokens de aceptación.</td><td>—</td><td>«No pudimos conectar con el sistema de pagos» y un botón «Reintentar». No se abre el modal.</td></tr>
+          <tr><td class="mono"><b>TOO_MANY_REQUESTS</b></td><td class="codes">429</td><td class="mono">Todos</td><td>Se superó el límite del rate limiting.</td><td class="mono">retryAfter</td><td>«Demasiados intentos, espera un momento» y reintenta pasado <code>retryAfter</code>.</td></tr>
+          <tr><td class="mono"><b>NOT_FOUND</b></td><td class="codes">404</td><td class="mono">Cualquier ruta</td><td>La ruta no existe.</td><td>—</td><td>Mensaje genérico.</td></tr>
+          <tr><td class="mono"><b>INTERNAL_ERROR</b></td><td class="codes">500</td><td class="mono">Todos</td><td>Error inesperado. El detalle técnico va solo al log, nunca a la respuesta (OWASP).</td><td>—</td><td>«Algo salió mal, intenta de nuevo». Los datos del formulario se conservan.</td></tr>
+        </tbody>
+      </table></div>
+
+      <p class="note">¿Y si la pasarela falla <b>durante</b> el cobro? Eso no se ve como un error HTTP. El backend busca la transacción por <code>reference</code>: si no existe, la deja en <span class="st bad">ERROR</span> (no hubo cobro); si no puede comprobarlo, la deja en <span class="st warn">PENDING</span> y el polling la resuelve. En ambos casos responde <code>202</code> con el estado.</p>
+
+      <h3>Errores que se generan en el propio front</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>code (interno)</th><th>Cuándo ocurre</th><th>Qué hace el front</th></tr></thead>
+        <tbody>
+          <tr><td class="mono"><b>NETWORK_ERROR</b></td><td>No hay conexión, o <code>fetch</code> no obtuvo respuesta.</td><td>Banner «Sin conexión», con un botón para reintentar. El paso actual se conserva.</td></tr>
+          <tr><td class="mono"><b>CARD_TOKENIZATION_FAILED</b></td><td>La pasarela rechaza la tarjeta al tokenizar (<code>422 INPUT_VALIDATION_ERROR</code>), por ejemplo una tarjeta no aceptada en sandbox.</td><td>Muestra el mensaje en el campo del número y no avanza.</td></tr>
+          <tr><td class="mono"><b>POLLING_TIMEOUT</b></td><td>Pasaron unos 60 s y la transacción sigue en PENDING.</td><td>«Tu pago sigue en proceso» y un botón «Consultar de nuevo».</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>De dónde sale cada código en el backend</h3>
+      <div class="two">
+        <div class="card"><p>Los errores de negocio viven en <code>domain/errors.ts</code> como datos y viajan por el riel rojo de ROP. Una sola función, <code>toHttpException()</code>, les asigna el código HTTP. Los de validación los genera el <code>ValidationPipe</code> de Nest, y un filtro global da el mismo formato a todos, incluidos 404, 429 y 500.</p></div>
+<pre class="code">// domain/errors.ts
+export type DomainError =
+  | { type: 'PRODUCT_NOT_FOUND' }
+  | { type: 'TRANSACTION_NOT_FOUND' }
+  | { type: 'OUT_OF_STOCK'; available: number; requested: number }
+  | { type: 'TRANSACTION_NOT_PENDING'; status: TxStatus }
+  | { type: 'PAYMENT_IN_PROGRESS'; status: 'PENDING' }
+  | { type: 'PAYMENT_DATA_REJECTED'; gatewayMessages: string[] }
+  | { type: 'PAYMENT_GATEWAY_UNAVAILABLE' };
+
+// infrastructure/http/to-http-exception.ts
+const STATUS = { PRODUCT_NOT_FOUND: 404, OUT_OF_STOCK: 409, … };</pre>
+      </div>
+    </section>
+
+    <!-- 8 BACKEND -->
+    <section id="backend">
+      <span class="eyebrow">NestJS · +10 bonus</span>
+      <h2>Backend: estructura de carpetas</h2>
+      <p>El backend se divide en <b>tres capas</b>. Piensa en una cebolla: el <b>dominio</b> está en el centro y no sabe que existen Nest, Prisma ni HTTP. Las capas de afuera sí conocen a las de adentro, pero nunca al revés. Eso es todo lo que pide la arquitectura hexagonal.</p>
+      <figure class="figure">
+        <svg viewBox="0 0 860 400" role="img" aria-label="Diagrama de arquitectura hexagonal">
+          <polygon class="s-hex1" points="620,200 525,364.5 335,364.5 240,200 335,35.5 525,35.5"/>
+          <polygon class="s-hex2" points="555,200 492.5,308.25 367.5,308.25 305,200 367.5,91.75 492.5,91.75"/>
+          <polygon class="s-hex3" points="492,200 461,253.7 399,253.7 368,200 399,146.3 461,146.3"/>
+          <text class="t" x="430" y="66" text-anchor="middle">infrastructure/</text>
+          <text class="ts" x="430" y="82" text-anchor="middle">habla con el mundo</text>
+          <text class="t" x="430" y="118" text-anchor="middle">application/</text>
+          <text class="ts" x="430" y="134" text-anchor="middle">orquesta los pasos</text>
+          <text class="t-inv" x="430" y="198" text-anchor="middle">domain/</text>
+          <text class="t-inv-s" x="430" y="215" text-anchor="middle">reglas del negocio</text>
+          <text class="ts" x="430" y="388" text-anchor="middle">los imports apuntan hacia adentro: infrastructure → application → domain</text>
+
+          <text class="ts" x="110" y="112" text-anchor="middle" style="letter-spacing:.08em">ENTRA</text>
+          <rect class="s-box" x="20" y="126" width="180" height="44" rx="8"/><text class="t" x="110" y="153" text-anchor="middle">Controllers REST</text>
+          <rect class="s-box" x="20" y="230" width="180" height="44" rx="8"/><text class="t" x="110" y="257" text-anchor="middle">DTOs + validación</text>
+          <path class="s-line" d="M200 148 L268 180" marker-end="url(#ar)"/>
+          <path class="s-line" d="M110 170 V228" style="stroke-dasharray:3 3"/>
+
+          <text class="ts" x="750" y="112" text-anchor="middle" style="letter-spacing:.08em">SALE</text>
+          <rect class="s-box-db" x="660" y="126" width="180" height="44" rx="8"/><text class="t" x="750" y="153" text-anchor="middle">Repositorios Prisma</text>
+          <rect class="s-box-ext" x="660" y="230" width="180" height="44" rx="8"/><text class="t" x="750" y="257" text-anchor="middle">Cliente HTTP pasarela</text>
+          <path class="s-line" d="M592 180 L658 148" marker-end="url(#ar)"/>
+          <path class="s-line" d="M592 220 L658 252" marker-end="url(#ar)"/>
+          <text class="tmm" x="110" y="300" text-anchor="middle">llaman a los casos de uso</text>
+          <text class="tmm" x="750" y="300" text-anchor="middle">implementan ports.ts</text>
+        </svg>
+      </figure>
+
+      <div class="two">
+<pre class="tree"><span class="d">backend/</span>
+├── <span class="d">prisma/</span>
+│   ├── schema.prisma
+│   ├── migrations/
+│   └── seed.ts
+├── <span class="d">src/</span>
+│   ├── <span class="d">domain/</span>
+│   │   ├── models.ts
+│   │   ├── errors.ts
+│   │   └── ports.ts
+│   ├── <span class="d">application/</span>
+│   │   ├── queries.ts
+│   │   ├── get-checkout-config.ts
+│   │   ├── create-transaction.ts
+│   │   ├── pay-transaction.ts
+│   │   └── get-transaction-status.ts
+│   ├── <span class="d">infrastructure/</span>
+│   │   ├── http/
+│   │   ├── database/
+│   │   └── payment-gateway/
+│   ├── app.module.ts
+│   └── main.ts
+└── <span class="d">test/</span>  <span class="c"># e2e</span>
+<span class="c"># *.spec.ts junto a cada archivo</span></pre>
+        <div class="card"><h3>La única regla que hay que cumplir</h3>
+          <ul class="list acc">
+            <li><b>domain/</b> no importa nada: ni Nest, ni Prisma, ni fetch. Es TypeScript puro.</li>
+            <li><b>application/</b> importa solo de <code>domain/</code>.</li>
+            <li><b>infrastructure/</b> importa de las dos anteriores y de las librerías (Nest, Prisma).</li>
+            <li><b>app.module.ts</b> es el único lugar donde se dice «el puerto <code>ProductRepository</code> lo implementa <code>PrismaProductRepository</code>».</li>
+          </ul>
+          <p class="note">Ventaja práctica: los casos de uso se prueban con repositorios falsos en memoria, sin base de datos ni HTTP. Son tests rápidos y con mucha cobertura.</p>
+        </div>
+      </div>
+
+      <div class="tbl"><table>
+        <thead><tr><th>Carpeta / archivo</th><th>Qué va ahí</th><th>Ejemplo concreto</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">prisma/schema.prisma</td><td>Definición de las 4 tablas y sus relaciones.</td><td><code>model Product { stock Int … }</code></td></tr>
+          <tr><td class="mono">prisma/seed.ts</td><td>Inserta los 5 productos de la tienda.</td><td>Molino, prensa, hervidor, gotero, báscula</td></tr>
+          <tr><td class="mono">domain/models.ts</td><td>Tipos del negocio y funciones puras con sus reglas.</td><td><code>calculateAmounts(price, qty, fees)</code>, <code>canBePaid(tx)</code></td></tr>
+          <tr><td class="mono">domain/errors.ts</td><td>Los errores de negocio posibles, como datos tipados (no excepciones).</td><td><code>{ type: 'OUT_OF_STOCK', available: 2 }</code></td></tr>
+          <tr><td class="mono">domain/ports.ts</td><td>Interfaces de lo que el negocio necesita del exterior. Son los «enchufes».</td><td><code>ProductRepository.findById()</code>, <code>PaymentGateway.charge()</code></td></tr>
+          <tr><td class="mono">application/queries.ts</td><td>Lecturas simples, sin reglas.</td><td><code>getProducts()</code>, <code>getCustomer(id)</code>, <code>getDelivery(id)</code></td></tr>
+          <tr><td class="mono">application/create-transaction.ts</td><td>Valida, verifica el stock, calcula montos y guarda PENDING.</td><td>Devuelve <code>Ok(tx)</code> o <code>Err(OutOfStock)</code></td></tr>
+          <tr><td class="mono">application/pay-transaction.ts</td><td>Revalida el stock y envía el cobro a la pasarela.</td><td>Maneja el 504: busca por <code>reference</code></td></tr>
+          <tr><td class="mono">application/get-transaction-status.ts</td><td>Consulta la pasarela y, si ya hay resultado, finaliza (estado, stock y entrega).</td><td>Lo llama el polling del front</td></tr>
+          <tr><td class="mono">infrastructure/http/</td><td>Controllers y DTOs. Traducen HTTP ↔ caso de uso.</td><td><code>TransactionsController</code>, <code>CreateTransactionDto</code></td></tr>
+          <tr><td class="mono">infrastructure/database/</td><td>Implementan los puertos de repositorio con Prisma.</td><td><code>PrismaTransactionRepository</code></td></tr>
+          <tr><td class="mono">infrastructure/payment-gateway/</td><td>Implementa <code>PaymentGateway</code> con fetch: firma SHA256, llaves y timeouts.</td><td><code>HttpPaymentGateway</code></td></tr>
+          <tr><td class="mono">app.module.ts</td><td>Conecta cada puerto con su adaptador.</td><td><code>{ provide: PRODUCT_REPO, useClass: PrismaProductRepository }</code></td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Recorrido de una petición: <code>POST /transactions</code></h3>
+      <div class="trip">
+        <div><b>1 · Controller</b><span>Recibe el JSON y lo valida con el DTO (email, cantidad ≥ 1…). Si es inválido → 400.</span></div>
+        <div><b>2 · Caso de uso</b><span><code>execute(dto)</code> encadena los pasos con ROP.</span></div>
+        <div><b>3 · Puerto</b><span>Pide <code>products.findById()</code> sin saber que detrás hay Postgres.</span></div>
+        <div><b>4 · Adaptador</b><span><code>PrismaProductRepository</code> hace el SELECT real.</span></div>
+        <div><b>5 · Respuesta</b><span>El controller convierte el <code>Result</code>: Ok → 201; OutOfStock → 409.</span></div>
+      </div>
+    </section>
+
+    <!-- 9 ROP -->
+    <section id="rop">
+      <span class="eyebrow">+10 bonus</span>
+      <h2>Railway Oriented Programming (ROP)</h2>
+      <p><b>La idea en una frase:</b> cada paso de un caso de uso devuelve <b>Ok(valor)</b> o <b>Err(error)</b>. Si es Ok, el valor pasa al siguiente paso. Si es Err, todos los pasos siguientes se saltan y el error llega directo al final.</p>
+      <p>Se llama «de rieles» porque se dibuja como una vía de tren con dos rieles: el <b style="color:var(--ok)">verde</b> (todo bien) y el <b style="color:var(--bad)">rojo</b> (algo falló). Cada paso es un desvío: si algo falla, el tren cambia al riel rojo y ya no vuelve.</p>
+      <figure class="figure">
+        <svg viewBox="0 0 860 230" role="img" aria-label="Diagrama railway">
+          <path class="s-track-ok" d="M10 70 H800" marker-end="url(#ar-ok)"/>
+          <path class="s-track-bad" d="M120 160 H800" marker-end="url(#ar-bad)"/>
+          <g text-anchor="middle">
+            <rect class="s-box" x="20" y="50" width="130" height="40" rx="8"/><text class="t" x="85" y="75">validar input</text>
+            <rect class="s-box" x="180" y="50" width="130" height="40" rx="8"/><text class="t" x="245" y="75">cargar producto</text>
+            <rect class="s-box" x="340" y="50" width="130" height="40" rx="8"/><text class="t" x="405" y="75">verificar stock</text>
+            <rect class="s-box" x="500" y="50" width="130" height="40" rx="8"/><text class="t" x="565" y="75">calcular montos</text>
+            <rect class="s-box" x="660" y="50" width="130" height="40" rx="8"/><text class="t" x="725" y="75">guardar PENDING</text>
+          </g>
+          <g class="s-line" style="stroke:var(--bad)">
+            <path d="M120 90 L150 158"/><path d="M280 90 L310 158"/><path d="M440 90 L470 158"/><path d="M760 90 L790 158"/>
+          </g>
+          <text class="tok" x="812" y="64">Ok</text><text class="ts" x="812" y="84">→ 201</text>
+          <text class="tbad" x="812" y="154">Err</text>
+          <text class="ts" x="565" y="118" text-anchor="middle">(no puede fallar)</text>
+          <g class="tmm" text-anchor="middle">
+            <text x="135" y="186">InvalidInput</text><text x="135" y="202" class="tbad" style="font-size:11px">400</text>
+            <text x="295" y="186">ProductNotFound</text><text x="295" y="202" class="tbad" style="font-size:11px">404</text>
+            <text x="455" y="186">OutOfStock</text><text x="455" y="202" class="tbad" style="font-size:11px">409</text>
+            <text x="775" y="186">PersistenceError</text><text x="775" y="202" class="tbad" style="font-size:11px">500</text>
+          </g>
+        </svg>
+        <figcaption>Ejemplo: si el producto no existe, «verificar stock», «calcular montos» y «guardar» ni se ejecutan. El error <code>ProductNotFound</code> viaja por el riel rojo hasta el controller, que responde 404.</figcaption>
+      </figure>
+
+      <h3>El mismo caso de uso, sin ROP y con ROP</h3>
+      <div class="stack">
+        <div class="card"><div class="k"><span class="dot bad"></span>Sin ROP (try/catch y throw)</div>
+<pre class="code">async execute(input) {
+  if (!isValid(input)) throw new BadRequestException();
+  const product = await this.products.findById(input.productId);
+  if (!product) throw new NotFoundException();
+  if (product.stock &lt; input.quantity)
+    throw new ConflictException();
+  const amounts = calculateAmounts(product, input.quantity);
+  return this.transactions.create({ ...input, ...amounts });
+}</pre>
+          <p>El caso de uso conoce HTTP (las excepciones de Nest), y la firma no dice qué errores puede producir. Hay que leer todo el código para saberlo.</p></div>
+        <div class="card"><div class="k"><span class="dot ok"></span>Con ROP (neverthrow)</div>
+<pre class="code">execute(input): ResultAsync&lt;Transaction, DomainError&gt; {
+  return validateInput(input)                 // Ok | InvalidInput
+    .asyncAndThen((i) =&gt; this.products.findById(i.productId))
+                                              // Ok | ProductNotFound
+    .andThen((p) =&gt; ensureStock(p, input.quantity))
+                                              // Ok | OutOfStock
+    .map((p) =&gt; calculateAmounts(p, input.quantity))
+    .andThen((a) =&gt; this.transactions.create({ ...input, ...a }));
+}</pre>
+          <p>Se lee de arriba abajo como la lista de pasos del negocio. Los errores posibles están en el tipo (<code>DomainError</code>) y el dominio no sabe nada de HTTP.</p></div>
+      </div>
+
+      <div class="stack">
+        <div class="card"><h3>Las 3 funciones que vas a usar</h3>
+          <ul class="list acc">
+            <li><code>map(fn)</code>: transforma el valor si vamos por el riel verde. Para pasos que <b>no pueden fallar</b>, como calcular montos.</li>
+            <li><code>andThen(fn)</code>: ejecuta un paso que <b>puede fallar</b> (devuelve otro Result). Si falla, cambia al riel rojo.</li>
+            <li><code>match(ok, err)</code>: al final, en el controller, decide qué hacer con cada riel.</li>
+          </ul></div>
+        <div class="card"><h3>El final del recorrido: el controller</h3>
+<pre class="code">@Post()
+async create(@Body() dto: CreateTransactionDto) {
+  const result = await this.createTransaction.execute(dto);
+  return result.match(
+    (tx) =&gt; tx,                              // 201
+    (error) =&gt; { throw toHttpException(error); }, // 400 / 404 / 409 / 422
+  );
+}</pre>
+          <p class="note"><code>toHttpException</code> es la única función que traduce errores de negocio a códigos HTTP.</p></div>
+      </div>
+      <p class="callout" style="border-left-color:var(--accent);background:var(--accent-soft)">En los tests se ve la ventaja: <code>expect(result.isErr()).toBe(true)</code> y <code>expect(result.error.type).toBe('OUT_OF_STOCK')</code>, sin mocks de HTTP ni <code>try/catch</code>.</p>
+    </section>
+
+    <!-- 10 FRONTEND -->
+    <section id="frontend">
+      <span class="eyebrow">React + Redux Toolkit · Flux</span>
+      <h2>Frontend: estructura de carpetas y resiliencia</h2>
+      <p>La regla es que cada carpeta tenga un solo trabajo. Los componentes <b>muestran</b> y avisan lo que pasó (<code>dispatch</code>). El store <b>decide</b> el estado. Los servicios <b>hablan con la red</b>. Un componente nunca llama a <code>fetch</code> directamente: ese es el flujo unidireccional de Flux.</p>
+
+      <div class="two">
+<pre class="tree"><span class="d">frontend/src/</span>
+├── <span class="d">store/</span>
+│   ├── index.ts
+│   ├── productsSlice.ts
+│   └── checkoutSlice.ts
+├── <span class="d">pages/</span>
+│   ├── CatalogPage.tsx
+│   └── ProductPage.tsx
+├── <span class="d">components/</span>
+│   ├── CardDeliveryModal.tsx
+│   ├── SummaryBackdrop.tsx
+│   ├── ResultScreen.tsx
+│   └── ui/
+├── <span class="d">services/</span>
+│   ├── api.ts
+│   └── cardTokenizer.ts
+├── <span class="d">utils/</span>
+│   └── card.ts
+├── <span class="d">styles/</span>
+│   └── tokens.css
+├── App.tsx
+└── main.tsx
+<span class="c"># *.test.tsx junto a cada archivo</span></pre>
+        <div class="card"><h3>Flujo Flux en una línea</h3>
+          <div class="flux">
+            <span>Componente</span>→<span>dispatch(acción)</span>→<span>thunk llama a services/</span>→<span>slice actualiza el estado</span>→<span>componente se vuelve a pintar</span>
+          </div>
+          <p class="note">Ejemplo: en <code>SummaryBackdrop</code>, «Pagar» hace <code>dispatch(payTransaction())</code>. El thunk llama a <code>api.pay()</code>, el slice cambia <code>step</code> a <code>RESULT</code> y aparece <code>ResultScreen</code>, que inicia el polling.</p>
+        </div>
+      </div>
+
+      <div class="tbl"><table>
+        <thead><tr><th>Carpeta / archivo</th><th>Qué va ahí</th><th>Ejemplo concreto</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">store/index.ts</td><td>Crea el store y guarda o restaura lo no sensible en <code>localStorage</code>.</td><td>Al recargar, vuelve al mismo paso</td></tr>
+          <tr><td class="mono">store/productsSlice.ts</td><td>Lista de productos y producto abierto, con su carga.</td><td><code>fetchProducts()</code>, <code>fetchProduct(id)</code></td></tr>
+          <tr><td class="mono">store/checkoutSlice.ts</td><td>Todo el checkout: paso, cantidad, cliente, entrega, marca y últimos 4 de la tarjeta, y la transacción.</td><td><code>createTransaction()</code>, <code>payTransaction()</code>, <code>pollStatus()</code></td></tr>
+          <tr><td class="mono">pages/</td><td>Una por ruta. Arman la pantalla con componentes.</td><td><code>/</code> → CatalogPage · <code>/products/:id</code> → ProductPage</td></tr>
+          <tr><td class="mono">components/</td><td>Las piezas del checkout que se abren sobre el producto según <code>step</code>.</td><td>Modal (paso 2), Backdrop (paso 3), Resultado (paso 4)</td></tr>
+          <tr><td class="mono">components/ui/</td><td>Piezas reutilizables sin lógica de negocio.</td><td>Button, Input, QuantitySelector, CardBrandLogo</td></tr>
+          <tr><td class="mono">services/api.ts</td><td>Las llamadas a tu backend. Lo único que sabe la URL de la API.</td><td><code>api.createTransaction(body)</code></td></tr>
+          <tr><td class="mono">services/cardTokenizer.ts</td><td>Envía la tarjeta a la pasarela con la llave pública y devuelve el token.</td><td><code>tokenize(card) → tok_…</code></td></tr>
+          <tr><td class="mono">utils/card.ts</td><td>Funciones puras, fáciles de testear al 100 %.</td><td><code>isValidLuhn()</code>, <code>detectBrand()</code>, <code>formatCardNumber()</code></td></tr>
+          <tr><td class="mono">styles/tokens.css</td><td>Los colores, tipografías y espacios del sistema de diseño.</td><td><code>--accent: #2A45D8</code></td></tr>
+          <tr><td class="mono">App.tsx</td><td>Las 2 rutas.</td><td>React Router</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="two">
+        <div class="card"><h3>Se guarda en localStorage</h3>
+          <ul class="list ok">
+            <li>Paso actual del checkout</li><li>Producto y cantidad</li><li>Datos del cliente y de la entrega</li>
+            <li>Marca y últimos 4 dígitos de la tarjeta</li><li><code>transactionId</code> y <code>reference</code></li>
+          </ul></div>
+        <div class="card"><h3>Nunca se guarda</h3>
+          <ul class="list bad">
+            <li>Número completo de la tarjeta</li><li>CVC</li><li>Token de la tarjeta (solo vive en memoria)</li><li>Llaves privada o de integridad</li>
+          </ul></div>
+      </div>
+      <div class="cards">
+        <div class="card"><div class="k"><span class="dot info"></span>Refresca en RESULT</div><p>Con un <code>transactionId</code> guardado, la app retoma el polling y muestra el estado real.</p></div>
+        <div class="card"><div class="k"><span class="dot warn"></span>Refresca en SUMMARY</div><p>Como el token se perdió, vuelve al paso de la tarjeta con la entrega ya llena y <strong>solo pide de nuevo la tarjeta</strong>.</p></div>
+        <div class="card"><div class="k"><span class="dot ok"></span>Refresca en el modal</div><p>Se reabre en el mismo paso. Los campos de la tarjeta vuelven vacíos y los de la entrega, llenos.</p></div>
+      </div>
+    </section>
+
+    <!-- 11 INFRA -->
+    <section id="infra">
+      <span class="eyebrow">AWS · IaC con CDK</span>
+      <h2>Infraestructura y despliegue</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>Pieza</th><th>Servicio</th><th>Por qué</th></tr></thead>
+        <tbody>
+          <tr><td>SPA</td><td>S3 privado + CloudFront (OAC)</td><td>HTTPS, caché y Response Headers Policy (HSTS, CSP, X-Frame-Options).</td></tr>
+          <tr><td>API</td><td>EC2 con Docker, como origen <code>/api/*</code></td><td>El mismo dominio que la SPA, sin CORS. Evita el NAT Gateway que necesitaría Lambda dentro de una VPC.</td></tr>
+          <tr><td>BD</td><td>RDS PostgreSQL db.t4g.micro</td><td>Subred privada, accesible solo desde el security group de la EC2. Backups automáticos.</td></tr>
+          <tr><td>IaC</td><td>AWS CDK en TypeScript, un solo stack (<code>infra/</code>)</td><td>El PDF evalúa infraestructura como código, y así se usa el mismo lenguaje en todo el proyecto.</td></tr>
+          <tr><td>CI</td><td>GitHub Actions</td><td>Lint y tests con cobertura en cada PR. El deploy se hace con <code>cdk deploy</code>.</td></tr>
+          <tr><td>Local</td><td>docker-compose</td><td>Solo Postgres; la API y el front corren con <code>npm run dev</code>.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="callout">Antes de crear recursos, revisa las condiciones actuales de la capa gratuita de tu cuenta de AWS.</p>
+    </section>
+
+    <!-- FUERA -->
+    <section id="fuera">
+      <span class="eyebrow">Sin sobreingeniería</span>
+      <h2>Lo que dejamos fuera a propósito</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>Descartado</th><th>Por qué no hace falta</th></tr></thead>
+        <tbody>
+          <tr><td>Webhook de eventos</td><td><b>No es viable:</b> la URL de eventos se configura en el dashboard, que pide VPN y no es accesible (verificado el 1 dic 2026); además, la cuenta es compartida. El polling con espera progresiva lo cubre.</td></tr>
+          <tr><td>Header <code>Idempotency-Key</code></td><td>El 409 por estado, más el botón deshabilitado, ya evita el doble cobro.</td></tr>
+          <tr><td>Value objects, <em>unit of work</em>, carpetas por entidad</td><td>Un <code>models.ts</code>, un <code>ports.ts</code> y <code>prisma.$transaction</code> cubren lo mismo con menos código.</td></tr>
+          <tr><td>Slices de Redux por feature</td><td>Dos slices (<code>products</code> y <code>checkout</code>) cubren todo el flujo.</td></tr>
+          <tr><td>Deploy automático desde CI, monorepo tools, Redis</td><td>No los pide el PDF; solo suman piezas que mantener.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- 12 DECISIONES -->
+    <section id="decisiones">
+      <span class="eyebrow">Cerradas · sin pendientes</span>
+      <h2>Decisiones tomadas</h2>
+      <div class="decisions">
+        <div class="dec"><h3>Stock</h3><p>Se descuenta solo al aprobarse el pago, con un UPDATE atómico condicionado, y se valida antes de crear la transacción y antes de cobrar.</p><p class="rec"><b>Caso borde:</b> si el pago se aprueba pero el producto se agotó, la entrega queda en ON_HOLD para reembolso (ver «Estados»).</p></div>
+        <div class="dec"><h3>Tarifas</h3><p>Fijas por compra, no por unidad.</p><p class="rec"><b>Base $3.000 · Envío $10.000 COP</b>, en <code>BASE_FEE_IN_CENTS</code> y <code>DELIVERY_FEE_IN_CENTS</code>.</p></div>
+        <div class="dec"><h3>Catálogo</h3><p>Se siembran con Prisma seed; no hay endpoint para crear productos. Hay una pantalla de catálogo (<code>/</code>) y luego la de producto (<code>/products/:id</code>).</p><p class="rec"><b>5 productos</b> con stock variado, incluido uno con stock bajo para probar los límites.</p></div>
+        <div class="dec"><h3>Cantidad</h3><p>Selector de 1 a stock en el front; quien decide es el backend.</p><p class="rec"><b>El cliente elige la cantidad.</b> Si supera el stock, se responde 409. Total = precio × cantidad + base + envío.</p></div>
+        <div class="dec"><h3>Base de datos</h3><p>En una subred privada, accesible solo desde la EC2.</p><p class="rec"><b>RDS PostgreSQL db.t4g.micro.</b></p></div>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>
