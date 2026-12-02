@@ -48,7 +48,10 @@ describe('CheckoutStack', () => {
     template.hasResourceProperties('AWS::SecretsManager::Secret', {
       Name: 'checkout/payment-gateway',
     });
-    expect(json).not.toMatch(/prv_|pub_test|integrity_/);
+    // Valores de llave reales: prefijo + cadena aleatoria larga (no nombres de variables como integrity_key).
+    expect(json).not.toMatch(
+      /prv_[A-Za-z0-9_]{16,}|pub_[A-Za-z0-9_]{16,}|integrity_[A-Za-z0-9]{16,}|events_[A-Za-z0-9]{16,}/,
+    );
   });
 
   it('only allows HTTP from CloudFront to the API and PostgreSQL from the API: nothing open to the internet, no SSH', () => {
