@@ -9,6 +9,8 @@ export interface ApiErrorBody {
     code: string;
     message: string;
     details?: Record<string, unknown>;
+    /** Id de la petición: sirve para encontrar en los logs todo lo que pasó en ella. */
+    requestId?: string;
   };
 }
 

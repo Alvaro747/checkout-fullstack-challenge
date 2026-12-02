@@ -10,11 +10,14 @@ import { ThrottlerException } from '@nestjs/throttler';
 import { apiError } from './errors';
 import { HttpExceptionFilter } from './http-exception.filter';
 
-const run = (exception: unknown) => {
+const run = (exception: unknown, requestId?: string) => {
   const json = jest.fn();
   const status = jest.fn().mockReturnValue({ json });
   const host = {
-    switchToHttp: () => ({ getResponse: () => ({ status }) }),
+    switchToHttp: () => ({
+      getResponse: () => ({ status }),
+      getRequest: () => ({ id: requestId }),
+    }),
   } as unknown as ArgumentsHost;
 
   new HttpExceptionFilter().catch(exception, host);
@@ -46,6 +49,19 @@ describe('HttpExceptionFilter', () => {
           message: 'El producto no existe o ya no está disponible.',
         },
       },
+    });
+  });
+
+  it('adds the request id to every error so it can be found in the logs', () => {
+    expect(run(new NotFoundException(), 'req-12345678').body).toEqual({
+      error: {
+        code: 'NOT_FOUND',
+        message: 'El recurso solicitado no existe.',
+        requestId: 'req-12345678',
+      },
+    });
+    expect(run(new Error('x'), 'req-87654321').body).toMatchObject({
+      error: { code: 'INTERNAL_ERROR', requestId: 'req-87654321' },
     });
   });
 

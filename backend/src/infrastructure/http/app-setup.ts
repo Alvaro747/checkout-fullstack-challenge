@@ -33,10 +33,10 @@ API del checkout de una tienda: catálogo con stock, transacciones con pago con 
 - **Datos de tarjeta:** nunca llegan a esta API. El navegador tokeniza la tarjeta directamente con la pasarela de pagos y aquí solo se recibe el token.
 
 ## Errores
-Todos los errores tienen la misma forma. El cliente decide qué mostrar según \`code\`, que es estable; \`message\` sirve de respaldo.
+Todos los errores tienen la misma forma. El cliente decide qué mostrar según \`code\`, que es estable; \`message\` sirve de respaldo. \`requestId\` identifica la petición en los logs (también llega en la cabecera \`X-Request-Id\`).
 
 \`\`\`json
-{ "error": { "code": "PRODUCT_NOT_FOUND", "message": "El producto no existe o ya no está disponible." } }
+{ "error": { "code": "PRODUCT_NOT_FOUND", "message": "El producto no existe o ya no está disponible.", "requestId": "3b1f6a52-…" } }
 \`\`\`
 
 | code | HTTP | Cuándo |

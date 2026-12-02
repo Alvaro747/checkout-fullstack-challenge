@@ -36,9 +36,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const response = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const response = http.getResponse<Response>();
+    const { id } = http.getRequest<{ id?: unknown }>();
     const { status, body } = this.toErrorResponse(exception);
-    response.status(status).json(body);
+    const requestId = typeof id === 'string' ? id : undefined;
+    response
+      .status(status)
+      .json(requestId ? { error: { ...body.error, requestId } } : body);
   }
 
   private toErrorResponse(exception: unknown): {
