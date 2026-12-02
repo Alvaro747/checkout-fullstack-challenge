@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { LoggerModule } from 'nestjs-pino';
 import { CreateTransaction } from './application/create-transaction';
 import { GetCheckoutConfig } from './application/get-checkout-config';
 import { GetTransactionStatus } from './application/get-transaction-status';
@@ -41,6 +42,7 @@ import { HealthController } from './infrastructure/http/health.controller';
 import { ProductsController } from './infrastructure/http/products.controller';
 import { TransactionsController } from './infrastructure/http/transactions.controller';
 import { HttpPaymentGateway } from './infrastructure/payment-gateway/http-payment-gateway';
+import { loggerParams } from './infrastructure/logging';
 import { CryptoReferenceGenerator } from './infrastructure/reference-generator';
 
 type Config = ConfigService<AppConfig, true>;
@@ -53,6 +55,7 @@ const fees = (config: Config) => config.get('fees', { infer: true });
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    LoggerModule.forRoot(loggerParams()),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     DatabaseModule,
   ],
