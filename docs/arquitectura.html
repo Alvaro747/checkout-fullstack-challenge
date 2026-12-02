@@ -942,11 +942,12 @@ pre.code{margin:0;background:var(--surface-2);border-radius:8px;padding:12px;ove
           <tr><td class="mono" rowspan="3">products</td><td class="mono">price_in_cents</td><td>Entero en centavos de COP, como lo pide la pasarela. <b>Nunca floats.</b> $189.900 se guarda como <code>18990000</code>.</td></tr>
           <tr><td class="mono">stock</td><td><code>CHECK (stock &gt;= 0)</code>: la base de datos impide un stock negativo aunque falle el código.</td></tr>
           <tr><td class="mono">sku · image_url</td><td><code>sku</code> único. La imagen va en WebP, con tamaño fijo.</td></tr>
-          <tr><td class="mono">customers</td><td class="mono">email</td><td>Único. Se hace <em>upsert</em> por email: si el cliente vuelve a comprar, se actualizan sus datos en vez de duplicarlo.</td></tr>
-          <tr><td class="mono" rowspan="6">transactions</td><td class="mono">reference</td><td>Única. Es el <b>número de transacción</b> que ve el cliente (<code>TX-8F2K91</code>) y el que se envía a la pasarela; sirve para buscarla si hay un timeout.</td></tr>
+          <tr><td class="mono">customers</td><td class="mono">email</td><td>Único. Se hace <em>upsert</em> por email <b>sin modificar</b> al cliente existente: así se evita duplicarlo y, desde un checkout anónimo, nadie puede cambiar los datos de otra persona. Los datos de cada envío se guardan en la entrega.</td></tr>
+          <tr><td class="mono" rowspan="7">transactions</td><td class="mono">reference</td><td>Única. Es el <b>número de transacción</b> que ve el cliente (<code>TX-8F2K91</code>) y el que se envía a la pasarela; sirve para buscarla si hay un timeout.</td></tr>
           <tr><td class="mono">quantity</td><td><code>CHECK (quantity &gt; 0)</code>.</td></tr>
           <tr><td class="mono">*_amount_in_cents · *_fee_in_cents</td><td>Los calcula el backend: producto = precio × cantidad; tarifa base y envío salen de variables de entorno; total = la suma. Se guardan los cuatro para que el recibo no cambie si después cambian los precios.</td></tr>
           <tr><td class="mono">status · status_message</td><td>Enum <code>PENDING | APPROVED | DECLINED | VOIDED | ERROR</code>; el mensaje viene de la pasarela.</td></tr>
+          <tr><td class="mono">payment_started_at</td><td>Se llena con un <code>UPDATE … WHERE status = 'PENDING' AND payment_started_at IS NULL</code> antes de cobrar. Solo una petición puede ganarlo: un doble clic o dos pestañas nunca cobran dos veces.</td></tr>
           <tr><td class="mono">gateway_transaction_id</td><td>Único y nulo hasta que la pasarela crea el cobro. Si ya tiene valor, pagar de nuevo responde <code>PAYMENT_IN_PROGRESS</code>.</td></tr>
           <tr><td class="mono">card_brand · card_last_four · finalized_at</td><td>Lo único que se guarda de la tarjeta. <code>finalized_at</code> se llena cuando el estado pasa a ser final.</td></tr>
           <tr><td class="mono" rowspan="2">deliveries</td><td class="mono">transaction_id</td><td>Único: una entrega por transacción.</td></tr>
@@ -1081,18 +1082,20 @@ WHERE id = :productId AND stock &gt;= :qty;</pre>
         <tbody>
           <tr><td><span class="m get">GET</span></td><td class="mono">/products</td><td>Lista los productos con su stock.</td><td class="codes">200</td></tr>
           <tr><td><span class="m get">GET</span></td><td class="mono">/products/:id</td><td>Detalle de un producto.</td><td class="codes">200 · 404</td></tr>
+          <tr><td><span class="m get">GET</span></td><td class="mono">/products/:id/stock</td><td>Solo el stock disponible (recurso <b>stock</b> que pide el PDF).</td><td class="codes">200 · 404</td></tr>
           <tr><td><span class="m get">GET</span></td><td class="mono">/checkout/config</td><td>Tarifas, llave pública, los dos tokens de aceptación y los links de los términos (en caché).</td><td class="codes">200 · 502</td></tr>
-          <tr><td><span class="m post">POST</span></td><td class="mono">/transactions</td><td>Valida el stock, hace <em>upsert</em> del cliente y crea la transacción y la entrega en <b>PENDING</b>. </td><td class="codes">201 · 400 · 404 · 409</td></tr>
-          <tr><td><span class="m post">POST</span></td><td class="mono">/transactions/:id/payment</td><td>Envía el cobro a la pasarela con el token de tarjeta, las cuotas y la firma.</td><td class="codes">202 · 400 · 404 · 409 · 422</td></tr>
+          <tr><td><span class="m post">POST</span></td><td class="mono">/transactions</td><td>Valida el stock, registra al cliente (sin sobrescribir uno existente) y crea la transacción y la entrega en <b>PENDING</b>. Límite: 10 por minuto.</td><td class="codes">201 · 400 · 404 · 409</td></tr>
+          <tr><td><span class="m post">POST</span></td><td class="mono">/transactions/:id/payment</td><td>Revalida el stock, reserva el cobro con un UPDATE condicional y lo envía con el token, las cuotas y la firma. Si la pasarela no responde, reconcilia por referencia. Límite: 10 por minuto.</td><td class="codes">202 · 400 · 404 · 409 · 422</td></tr>
           <tr><td><span class="m get">GET</span></td><td class="mono">/transactions/:id</td><td>Devuelve el estado. Si está PENDING, lo sincroniza con la pasarela y finaliza si ya hay resultado.</td><td class="codes">200 · 404</td></tr>
-          <tr><td><span class="m get">GET</span></td><td class="mono">/customers/:id</td><td>Datos del cliente.</td><td class="codes">200 · 404</td></tr>
+          <tr><td><span class="m get">GET</span></td><td class="mono">/customers/:id</td><td>Datos del cliente, con email y celular enmascarados.</td><td class="codes">200 · 404</td></tr>
           <tr><td><span class="m get">GET</span></td><td class="mono">/deliveries/:id</td><td>Estado de la entrega.</td><td class="codes">200 · 404</td></tr>        </tbody>
       </table></div>
       <div class="two">
         <div class="card"><h3>Validaciones de la vida real</h3>
           <ul class="list acc">
-            <li>El servidor calcula el monto; el precio del front se ignora.</li>
-            <li>El cliente elige la cantidad. El backend la valida (entero ≥ 1 y ≤ stock); si no alcanza, responde 409 con el stock disponible.</li>
+            <li>El servidor calcula el monto. Si el front envía un precio, un monto o un número de tarjeta, la petición se <b>rechaza</b> (<code>forbidNonWhitelisted</code>).</li>
+            <li>El cliente elige la cantidad: entero de 1 a 10 (DTO) y nunca mayor al stock (dominio: 409 con el stock disponible).</li>
+            <li>Email en minúsculas, celular colombiano de 10 dígitos que empieza por 3, nombres sin caracteres extraños; se normalizan los espacios antes de validar.</li>
             <li>Las tarifas son fijas por compra y salen de variables de entorno: <code>BASE_FEE_IN_CENTS=300000</code> y <code>DELIVERY_FEE_IN_CENTS=1000000</code>.</li>
             <li>DTOs con <code>whitelist</code> y <code>forbidNonWhitelisted</code>.</li>
             <li>Un doble clic en «Pagar» no cobra dos veces: la transacción ya enviada responde 409 y el botón se deshabilita.</li>
