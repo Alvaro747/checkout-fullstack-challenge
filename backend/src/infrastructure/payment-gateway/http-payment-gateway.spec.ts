@@ -3,7 +3,6 @@ import type { ConfigService } from '@nestjs/config';
 import { createHash } from 'node:crypto';
 import type { AppConfig } from '../config';
 import {
-  ACCEPTANCE_TTL_MS,
   HttpPaymentGateway,
   TIMEOUTS,
   validationMessages,
@@ -117,15 +116,12 @@ describe('HttpPaymentGateway', () => {
       expect(lastCall().headers).not.toHaveProperty('Authorization');
     });
 
-    it('caches the tokens and refreshes them after the TTL', async () => {
+    it('asks for fresh tokens every time: they are single-use', async () => {
       fetchMock.mockImplementation(() => reply(200, merchant));
 
       await gateway.getAcceptance();
       await gateway.getAcceptance();
-      expect(fetchMock).toHaveBeenCalledTimes(1);
 
-      now += ACCEPTANCE_TTL_MS + 1;
-      await gateway.getAcceptance();
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
