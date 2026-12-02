@@ -1,21 +1,48 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ERROR_CODES } from '../error-catalog';
 
-/** Solo para documentar en Swagger la forma única de los errores. */
+class FieldErrorDoc {
+  @ApiProperty({ example: 'customer.email' })
+  field!: string;
+
+  @ApiProperty({ example: 'email debe ser un email válido' })
+  message!: string;
+}
+
+class ErrorDetailsDoc {
+  @ApiPropertyOptional({
+    type: [FieldErrorDoc],
+    description:
+      'Solo en VALIDATION_ERROR: un elemento por cada regla incumplida.',
+  })
+  fields?: FieldErrorDoc[];
+}
+
 class ApiErrorDetail {
-  @ApiProperty({ example: 'PRODUCT_NOT_FOUND' })
+  @ApiProperty({
+    enum: ERROR_CODES,
+    enumName: 'ErrorCode',
+    description:
+      'Código estable para que el cliente decida qué mostrar. No cambia aunque cambie el mensaje.',
+    example: 'PRODUCT_NOT_FOUND',
+  })
   code!: string;
 
-  @ApiProperty({ example: 'El producto no existe o ya no está disponible.' })
+  @ApiProperty({
+    description:
+      'Mensaje en español, apto para mostrar al usuario como respaldo.',
+    example: 'El producto no existe o ya no está disponible.',
+  })
   message!: string;
 
   @ApiPropertyOptional({
-    type: 'object',
-    additionalProperties: true,
-    example: { fields: [{ field: 'id', message: 'id debe ser un UUID.' }] },
+    type: ErrorDetailsDoc,
+    description: 'Datos adicionales; solo aparece cuando aportan algo.',
   })
-  details?: Record<string, unknown>;
+  details?: ErrorDetailsDoc;
 }
 
+/** Solo para documentar en Swagger la forma única de los errores. */
 export class ApiErrorResponse {
   @ApiProperty({ type: ApiErrorDetail })
   error!: ApiErrorDetail;

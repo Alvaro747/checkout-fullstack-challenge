@@ -36,11 +36,16 @@ describe('HttpExceptionFilter', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it('passes through exceptions that already have the catalog shape', () => {
-    const exception = apiError(HttpStatus.NOT_FOUND, 'PRODUCT_NOT_FOUND', 'm');
+    const exception = apiError('PRODUCT_NOT_FOUND');
 
     expect(run(exception)).toEqual({
       statusCode: 404,
-      body: { error: { code: 'PRODUCT_NOT_FOUND', message: 'm' } },
+      body: {
+        error: {
+          code: 'PRODUCT_NOT_FOUND',
+          message: 'El producto no existe o ya no está disponible.',
+        },
+      },
     });
   });
 

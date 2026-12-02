@@ -1,4 +1,4 @@
-import { HttpStatus, ParseUUIDPipe } from '@nestjs/common';
+import { ParseUUIDPipe } from '@nestjs/common';
 import type { ValidationError } from 'class-validator';
 import { apiError } from './errors';
 
@@ -23,21 +23,17 @@ export const toFieldErrors = (
 
 /** exceptionFactory del ValidationPipe global: responde VALIDATION_ERROR con la lista de campos. */
 export const validationException = (errors: ValidationError[]) =>
-  apiError(
-    HttpStatus.BAD_REQUEST,
-    'VALIDATION_ERROR',
-    'Revisa los datos enviados.',
-    { fields: toFieldErrors(errors) },
-  );
+  apiError('VALIDATION_ERROR', { fields: toFieldErrors(errors) });
 
-/** Valida que un parámetro de ruta sea un UUID y, si no, responde con el formato del catálogo. */
+/**
+ * Valida que un parámetro de ruta sea un UUID v4 (los ids que genera la BD)
+ * y, si no, responde con el formato del catálogo.
+ */
 export const UuidParam = (field: string) =>
   new ParseUUIDPipe({
+    version: '4',
     exceptionFactory: () =>
-      apiError(
-        HttpStatus.BAD_REQUEST,
-        'VALIDATION_ERROR',
-        'Revisa los datos enviados.',
-        { fields: [{ field, message: `${field} debe ser un UUID.` }] },
-      ),
+      apiError('VALIDATION_ERROR', {
+        fields: [{ field, message: `${field} debe ser un UUID v4.` }],
+      }),
   });

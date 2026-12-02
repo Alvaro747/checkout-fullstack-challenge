@@ -7,14 +7,15 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { ApiErrorBody, isApiErrorBody } from './errors';
+import { ErrorCode } from './error-catalog';
+import { ApiErrorBody, apiErrorBody, isApiErrorBody } from './errors';
 
-const MESSAGES: Partial<Record<number, string>> = {
-  [HttpStatus.BAD_REQUEST]: 'Revisa los datos enviados.',
-  [HttpStatus.NOT_FOUND]: 'El recurso solicitado no existe.',
-  [HttpStatus.TOO_MANY_REQUESTS]:
-    'Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.',
-  [HttpStatus.PAYLOAD_TOO_LARGE]: 'La solicitud es demasiado grande.',
+/** Errores que Nest/Express generan solos (ruta inexistente, JSON mal formado...) y su código en el catálogo. */
+const CODE_BY_STATUS: Partial<Record<number, ErrorCode>> = {
+  [HttpStatus.BAD_REQUEST]: 'VALIDATION_ERROR',
+  [HttpStatus.NOT_FOUND]: 'NOT_FOUND',
+  [HttpStatus.PAYLOAD_TOO_LARGE]: 'PAYLOAD_TOO_LARGE',
+  [HttpStatus.TOO_MANY_REQUESTS]: 'TOO_MANY_REQUESTS',
 };
 
 /** Errores de Express/body-parser (JSON mal formado, body muy grande) traen status pero no son HttpException. */
@@ -64,24 +65,19 @@ export class HttpExceptionFilter implements ExceptionFilter {
     );
     return {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
-      body: {
-        error: {
-          code: 'INTERNAL_ERROR',
-          message: 'Algo salió mal. Inténtalo de nuevo.',
-        },
-      },
+      body: apiErrorBody('INTERNAL_ERROR'),
     };
   }
 
   private fromStatus(status: HttpStatus): ApiErrorBody {
-    const code =
-      status === HttpStatus.BAD_REQUEST
-        ? 'VALIDATION_ERROR'
-        : (HttpStatus[status] ?? 'HTTP_ERROR');
+    const code = CODE_BY_STATUS[status];
+    if (code) {
+      return apiErrorBody(code);
+    }
     return {
       error: {
-        code,
-        message: MESSAGES[status] ?? 'No se pudo procesar la solicitud.',
+        code: HttpStatus[status] ?? 'HTTP_ERROR',
+        message: 'No se pudo procesar la solicitud.',
       },
     };
   }

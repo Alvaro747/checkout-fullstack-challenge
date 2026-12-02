@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus } from '@nestjs/common';
+import { HttpException } from '@nestjs/common';
 import { err, ok } from 'neverthrow';
 import { productNotFound } from '../../domain/errors';
 import {
@@ -9,22 +9,28 @@ import {
 } from './errors';
 
 describe('apiError', () => {
-  it('builds the catalog shape without details when none are given', () => {
-    const exception = apiError(HttpStatus.CONFLICT, 'SOME_CODE', 'Mensaje.');
+  it('takes status and message from the catalog, without details by default', () => {
+    const exception = apiError('DATABASE_UNAVAILABLE');
 
-    expect(exception.getStatus()).toBe(409);
+    expect(exception.getStatus()).toBe(503);
     expect(exception.getResponse()).toEqual({
-      error: { code: 'SOME_CODE', message: 'Mensaje.' },
+      error: {
+        code: 'DATABASE_UNAVAILABLE',
+        message: 'La base de datos no responde.',
+      },
     });
   });
 
   it('includes details when they are given', () => {
-    const exception = apiError(HttpStatus.CONFLICT, 'OUT', 'Mensaje.', {
-      available: 2,
-    });
+    const exception = apiError('VALIDATION_ERROR', { fields: [] });
 
+    expect(exception.getStatus()).toBe(400);
     expect(exception.getResponse()).toEqual({
-      error: { code: 'OUT', message: 'Mensaje.', details: { available: 2 } },
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Revisa los datos enviados.',
+        details: { fields: [] },
+      },
     });
   });
 });

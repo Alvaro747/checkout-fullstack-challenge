@@ -1,6 +1,7 @@
-import { HttpException, HttpStatus } from '@nestjs/common';
+import { HttpException } from '@nestjs/common';
 import type { Result } from 'neverthrow';
 import type { DomainError } from '../../domain/errors';
+import { ERROR_CATALOG, ErrorCode } from './error-catalog';
 
 /** Forma única de toda respuesta de error (ver "Catálogo de errores" en docs/arquitectura.html). */
 export interface ApiErrorBody {
@@ -11,27 +12,29 @@ export interface ApiErrorBody {
   };
 }
 
-export const apiError = (
-  status: HttpStatus,
-  code: string,
-  message: string,
+export const apiErrorBody = (
+  code: ErrorCode,
   details?: Record<string, unknown>,
-): HttpException => {
-  const body: ApiErrorBody = {
-    error: { code, message, ...(details ? { details } : {}) },
-  };
-  return new HttpException(body, status);
-};
+): ApiErrorBody => ({
+  error: {
+    code,
+    message: ERROR_CATALOG[code].message,
+    ...(details ? { details } : {}),
+  },
+});
+
+/** Excepción HTTP con el estado y el mensaje que define el catálogo para ese código. */
+export const apiError = (
+  code: ErrorCode,
+  details?: Record<string, unknown>,
+): HttpException =>
+  new HttpException(apiErrorBody(code, details), ERROR_CATALOG[code].status);
 
 /** Única traducción de errores de negocio a HTTP. */
 export const toHttpException = (error: DomainError): HttpException => {
   switch (error.type) {
     case 'PRODUCT_NOT_FOUND':
-      return apiError(
-        HttpStatus.NOT_FOUND,
-        'PRODUCT_NOT_FOUND',
-        'El producto no existe o ya no está disponible.',
-      );
+      return apiError('PRODUCT_NOT_FOUND');
   }
 };
 

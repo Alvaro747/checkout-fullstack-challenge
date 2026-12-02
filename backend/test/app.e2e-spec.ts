@@ -91,7 +91,7 @@ describe('API (e2e)', () => {
           code: 'VALIDATION_ERROR',
           message: 'Revisa los datos enviados.',
           details: {
-            fields: [{ field: 'id', message: 'id debe ser un UUID.' }],
+            fields: [{ field: 'id', message: 'id debe ser un UUID v4.' }],
           },
         },
       }));

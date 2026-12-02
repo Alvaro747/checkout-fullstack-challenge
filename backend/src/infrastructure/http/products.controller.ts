@@ -1,13 +1,12 @@
 import { Controller, Get, Param } from '@nestjs/common';
 import {
-  ApiBadRequestResponse,
-  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
 import { GetProduct, GetProducts } from '../../application/queries';
-import { ApiErrorResponse } from './dto/api-error.response';
+import { ApiErrors, RATE_LIMIT_HEADERS } from './api-docs';
 import { ProductResponse } from './dto/product.response';
 import { unwrapOrThrow } from './errors';
 import { UuidParam } from './validation';
@@ -22,24 +21,41 @@ export class ProductsController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Lista los productos con su stock' })
-  @ApiOkResponse({ type: [ProductResponse] })
+  @ApiOperation({
+    summary: 'Lista los productos con su stock',
+    description:
+      'Devuelve todo el catálogo en orden de publicación. El stock es el disponible en este momento: ' +
+      'se descuenta solo cuando un pago queda APPROVED.',
+  })
+  @ApiOkResponse({
+    type: [ProductResponse],
+    description: 'Catálogo completo.',
+    headers: RATE_LIMIT_HEADERS,
+  })
+  @ApiErrors([])
   async list(): Promise<ProductResponse[]> {
     const products = unwrapOrThrow(await this.getProducts.execute());
     return products.map((product) => ProductResponse.from(product));
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Detalle de un producto' })
-  @ApiOkResponse({ type: ProductResponse })
-  @ApiBadRequestResponse({
-    description: 'VALIDATION_ERROR: el id no es un UUID.',
-    type: ApiErrorResponse,
+  @ApiOperation({
+    summary: 'Detalle de un producto',
+    description:
+      'Úsalo para recargar el stock antes de pagar y al volver a la página del producto.',
   })
-  @ApiNotFoundResponse({
-    description: 'PRODUCT_NOT_FOUND: el producto no existe.',
-    type: ApiErrorResponse,
+  @ApiParam({
+    name: 'id',
+    format: 'uuid',
+    description: 'Id del producto (UUID v4).',
+    example: '3f1c2a9e-8d4b-4c1e-9a7f-2b6d5e4c3a21',
   })
+  @ApiOkResponse({
+    type: ProductResponse,
+    description: 'El producto con su stock actual.',
+    headers: RATE_LIMIT_HEADERS,
+  })
+  @ApiErrors(['VALIDATION_ERROR', 'PRODUCT_NOT_FOUND'])
   async detail(
     @Param('id', UuidParam('id')) id: string,
   ): Promise<ProductResponse> {
