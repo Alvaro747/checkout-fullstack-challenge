@@ -1,4 +1,11 @@
-import { Body, Controller, INestApplication, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  INestApplication,
+  Ip,
+  Post,
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Type } from 'class-transformer';
 import { IsEmail, IsInt, Min, ValidateNested } from 'class-validator';
@@ -26,6 +33,11 @@ class OrdersTestController {
   @Post()
   create(@Body() body: OrderDto) {
     return body;
+  }
+
+  @Get('ip')
+  ip(@Ip() ip: string) {
+    return { ip };
   }
 }
 
@@ -107,6 +119,32 @@ describe('configureApp', () => {
           message: 'El recurso solicitado no existe.',
         },
       });
+  });
+
+  it('ignores X-Forwarded-For when there is no trusted proxy', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/orders/ip')
+      .set('X-Forwarded-For', '203.0.113.7')
+      .expect(200);
+
+    expect((response.body as { ip: string }).ip).not.toBe('203.0.113.7');
+  });
+
+  it('uses the client IP from X-Forwarded-For behind a trusted proxy', async () => {
+    const moduleRef = await Test.createTestingModule({
+      controllers: [OrdersTestController],
+    }).compile();
+    const proxied = moduleRef.createNestApplication();
+    configureApp(proxied, { trustProxyHops: 1 });
+    await proxied.init();
+
+    const response = await request(proxied.getHttpServer() as App)
+      .get('/api/v1/orders/ip')
+      .set('X-Forwarded-For', '203.0.113.7')
+      .expect(200);
+
+    expect((response.body as { ip: string }).ip).toBe('203.0.113.7');
+    await proxied.close();
   });
 
   it('publishes the OpenAPI document for Swagger and Postman', async () => {

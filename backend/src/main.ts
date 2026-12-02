@@ -6,10 +6,13 @@ import { configureApp } from './infrastructure/http/app-setup';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
-  configureApp(app);
+  const config = app.get(ConfigService<AppConfig, true>);
+
+  configureApp(app, {
+    trustProxyHops: config.get('trustProxyHops', { infer: true }),
+  });
   app.enableShutdownHooks();
 
-  const config = app.get(ConfigService<AppConfig, true>);
   await app.listen(config.get('port', { infer: true }));
 }
 

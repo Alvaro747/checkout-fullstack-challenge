@@ -1,4 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { ERROR_CATALOG, ERROR_CODES } from './error-catalog';
@@ -41,7 +42,14 @@ Un pago rechazado **no** es un error HTTP: es un estado de la transacción (\`DE
  * Configuración HTTP compartida por main.ts y los tests e2e,
  * para que los tests prueben exactamente la misma app que se despliega.
  */
-export function configureApp(app: INestApplication): void {
+export function configureApp(
+  app: INestApplication,
+  { trustProxyHops = 0 }: { trustProxyHops?: number } = {},
+): void {
+  if (trustProxyHops > 0) {
+    // Detrás de CloudFront: req.ip (y el rate limiting) usan la IP real del cliente, no la del proxy.
+    (app as NestExpressApplication).set('trust proxy', trustProxyHops);
+  }
   app.setGlobalPrefix(API_PREFIX);
   app.use(helmet());
   app.useGlobalPipes(

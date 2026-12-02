@@ -15,6 +15,7 @@ describe('validateEnv', () => {
   it('returns a typed config when every variable is valid', () => {
     expect(validateEnv(validEnv)).toEqual({
       port: 4000,
+      trustProxyHops: 0,
       databaseUrl: 'postgresql://user:pass@localhost:5432/db',
       payment: {
         apiUrl: 'https://sandbox.example.com/v1',
@@ -34,6 +35,15 @@ describe('validateEnv', () => {
 
   it('defaults PORT to 3000 when it is empty', () => {
     expect(validateEnv({ ...validEnv, PORT: '' }).port).toBe(3000);
+  });
+
+  it('reads TRUST_PROXY_HOPS and rejects invalid values', () => {
+    expect(
+      validateEnv({ ...validEnv, TRUST_PROXY_HOPS: '1' }).trustProxyHops,
+    ).toBe(1);
+    expect(() => validateEnv({ ...validEnv, TRUST_PROXY_HOPS: '-1' })).toThrow(
+      'TRUST_PROXY_HOPS debe ser mayor o igual a 0',
+    );
   });
 
   it('rejects an out-of-range PORT', () => {
