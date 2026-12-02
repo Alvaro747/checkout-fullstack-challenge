@@ -1,6 +1,10 @@
 import { HttpException } from '@nestjs/common';
 import { err, ok } from 'neverthrow';
-import { persistenceError, productNotFound } from '../../domain/errors';
+import {
+  DomainError,
+  persistenceError,
+  productNotFound,
+} from '../../domain/errors';
 import {
   apiError,
   isApiErrorBody,
@@ -61,6 +65,65 @@ describe('toHttpException (persistence)', () => {
       },
     });
     expect(JSON.stringify(exception.getResponse())).not.toContain('products');
+  });
+});
+
+describe('toHttpException (every business error)', () => {
+  it.each([
+    [
+      { type: 'TRANSACTION_NOT_FOUND', transactionId: 'x' },
+      404,
+      'TRANSACTION_NOT_FOUND',
+      undefined,
+    ],
+    [
+      { type: 'CUSTOMER_NOT_FOUND', customerId: 'x' },
+      404,
+      'CUSTOMER_NOT_FOUND',
+      undefined,
+    ],
+    [
+      { type: 'DELIVERY_NOT_FOUND', deliveryId: 'x' },
+      404,
+      'DELIVERY_NOT_FOUND',
+      undefined,
+    ],
+    [
+      { type: 'OUT_OF_STOCK', available: 2, requested: 3 },
+      409,
+      'OUT_OF_STOCK',
+      { available: 2, requested: 3 },
+    ],
+    [
+      { type: 'TRANSACTION_NOT_PENDING', status: 'APPROVED' },
+      409,
+      'TRANSACTION_NOT_PENDING',
+      { status: 'APPROVED' },
+    ],
+    [{ type: 'PAYMENT_IN_PROGRESS' }, 409, 'PAYMENT_IN_PROGRESS', undefined],
+    [
+      { type: 'PAYMENT_DATA_REJECTED', gatewayMessages: ['m'] },
+      422,
+      'PAYMENT_DATA_REJECTED',
+      { gatewayMessages: ['m'] },
+    ],
+    [
+      { type: 'PAYMENT_GATEWAY_UNAVAILABLE' },
+      502,
+      'PAYMENT_GATEWAY_UNAVAILABLE',
+      undefined,
+    ],
+  ] as const)('%j -> %i %s', (error, status, code, details) => {
+    const exception = toHttpException(error as DomainError);
+
+    expect(exception.getStatus()).toBe(status);
+    expect(exception.getResponse()).toEqual({
+      error: {
+        code,
+        message: expect.any(String) as unknown,
+        ...(details ? { details } : {}),
+      },
+    });
   });
 });
 

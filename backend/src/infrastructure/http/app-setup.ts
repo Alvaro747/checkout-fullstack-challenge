@@ -18,6 +18,14 @@ const errorTable = ERROR_CODES.map(
 const API_DESCRIPTION = `
 API del checkout de una tienda: catálogo con stock, transacciones con pago con tarjeta, clientes y entregas.
 
+## Flujo de compra
+1. \`GET /products\` y \`GET /products/{id}\`: catálogo y stock.
+2. \`GET /checkout/config\`: tarifas, llave pública y tokens de aceptación.
+3. El navegador tokeniza la tarjeta directamente con la pasarela (la tarjeta nunca llega a esta API).
+4. \`POST /transactions\`: crea la transacción en \`PENDING\` con sus montos calculados por el servidor.
+5. \`POST /transactions/{id}/payment\`: envía el cobro con el token (responde \`202\`).
+6. \`GET /transactions/{id}\` cada pocos segundos hasta un estado final. Al aprobarse se descuenta el stock y se asigna la entrega.
+
 ## Convenciones
 - **Montos en centavos** (enteros): \`$189.900 COP\` se envía y se recibe como \`18990000\`.
 - **Ids** en formato UUID v4.
@@ -70,6 +78,16 @@ export function configureApp(
       .setVersion('1.0')
       .addServer('/', 'Este servidor')
       .addTag('Productos', 'Catálogo de la tienda y stock disponible.')
+      .addTag('Checkout', 'Configuración que el front necesita antes de pagar.')
+      .addTag(
+        'Transacciones',
+        'Crear, pagar y consultar el estado. Escrituras con límite de 10 solicitudes por minuto.',
+      )
+      .addTag(
+        'Clientes',
+        'Datos de clientes, con email y celular enmascarados.',
+      )
+      .addTag('Entregas', 'Estado de la entrega asociada a cada transacción.')
       .addTag('Salud', 'Estado de la API para el despliegue y el monitoreo.')
       .build(),
     {

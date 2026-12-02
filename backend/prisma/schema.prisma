@@ -71,6 +71,8 @@ model Transaction {
   currency              String            @default("COP") @db.Char(3)
   status                TransactionStatus @default(PENDING)
   statusMessage         String?           @map("status_message")
+  /// Se marca con un UPDATE condicional antes de cobrar: evita dos cobros por la misma transacción.
+  paymentStartedAt      DateTime?         @map("payment_started_at") @db.Timestamptz(6)
   gatewayTransactionId  String?           @unique @map("gateway_transaction_id")
   cardBrand             String?           @map("card_brand")
   cardLastFour          String?           @map("card_last_four") @db.Char(4)

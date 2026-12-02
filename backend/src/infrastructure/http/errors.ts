@@ -34,7 +34,23 @@ export const apiError = (
 export const toHttpException = (error: DomainError): HttpException => {
   switch (error.type) {
     case 'PRODUCT_NOT_FOUND':
-      return apiError('PRODUCT_NOT_FOUND');
+    case 'TRANSACTION_NOT_FOUND':
+    case 'CUSTOMER_NOT_FOUND':
+    case 'DELIVERY_NOT_FOUND':
+    case 'PAYMENT_IN_PROGRESS':
+    case 'PAYMENT_GATEWAY_UNAVAILABLE':
+      return apiError(error.type);
+    case 'OUT_OF_STOCK':
+      return apiError('OUT_OF_STOCK', {
+        available: error.available,
+        requested: error.requested,
+      });
+    case 'TRANSACTION_NOT_PENDING':
+      return apiError('TRANSACTION_NOT_PENDING', { status: error.status });
+    case 'PAYMENT_DATA_REJECTED':
+      return apiError('PAYMENT_DATA_REJECTED', {
+        gatewayMessages: error.gatewayMessages,
+      });
     case 'PERSISTENCE_ERROR':
       // El detalle ya quedó en el log del adaptador; al cliente solo le llega un 500 genérico.
       return apiError('INTERNAL_ERROR');
