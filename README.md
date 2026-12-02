@@ -8,7 +8,12 @@ SPA móvil para comprar un producto pagándolo con tarjeta de crédito a través
 |---|---|
 | Backend (API) | ✅ Completo: productos, checkout, transacciones, clientes y entregas |
 | Frontend (SPA) | 🚧 En construcción |
-| Despliegue en AWS | 🚧 En construcción |
+| Despliegue en AWS | ✅ En línea (CloudFront + EC2 + RDS en `us-east-2`) |
+
+**En línea:**
+- Sitio: https://d2mwssdkhe0cnx.cloudfront.net (el frontend se publicará aquí; hoy muestra una página provisional)
+- API: https://d2mwssdkhe0cnx.cloudfront.net/api/v1
+- Swagger: https://d2mwssdkhe0cnx.cloudfront.net/api/docs
 
 El diseño completo (pantallas, sistema de diseño, estados, catálogo de errores y decisiones) está en [`docs/arquitectura.html`](docs/arquitectura.html): descárgalo y ábrelo en el navegador.
 
