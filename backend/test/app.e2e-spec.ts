@@ -67,16 +67,6 @@ describe('API (e2e)', () => {
   let gateway: FakeGateway;
 
   beforeAll(async () => {
-    Object.assign(process.env, {
-      DATABASE_URL: 'postgresql://test:test@localhost:5432/test',
-      PAYMENT_API_URL: 'https://sandbox.example.com/v1',
-      PAYMENT_PUBLIC_KEY: 'pub_test',
-      PAYMENT_PRIVATE_KEY: 'prv_test',
-      PAYMENT_INTEGRITY_KEY: 'test_integrity',
-      BASE_FEE_IN_CENTS: '300000',
-      DELIVERY_FEE_IN_CENTS: '1000000',
-    });
-
     store = new InMemoryStore().withProducts(grinder);
     gateway = new FakeGateway();
 
