@@ -1,3 +1,5 @@
+import { useT } from '../i18n';
+import { errorMessage } from '../i18n/errors';
 import { useCallback, useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 import {
@@ -25,6 +27,7 @@ const MAX_PER_ORDER = 10;
 export function ProductPage() {
   const { id = '' } = useParams();
   const dispatch = useAppDispatch();
+  const { t } = useT();
   const product = useAppSelector((state) => state.products.byId[id]);
   const { detailStatus, detailError } = useAppSelector(
     (state) => state.products,
@@ -63,22 +66,22 @@ export function ProductPage() {
                   notFound
                     ? undefined
                     : {
-                        label: 'Reintentar',
+                        label: t('common.retry'),
                         onClick: () => void dispatch(fetchProduct(id)),
                       }
                 }
               >
-                {detailError?.message}
+                {detailError && errorMessage(t, detailError)}
               </Banner>
               <Link to="/" className="link">
-                Ver el catálogo
+                {t('catalog.link')}
               </Link>
             </>
           ) : (
             <div
               className="product__skeleton"
               aria-busy="true"
-              aria-label="Cargando producto"
+              aria-label={t('product.loading')}
             />
           )}
         </main>
@@ -96,8 +99,12 @@ export function ProductPage() {
     <div className="page">
       {justBought && (
         <Toast
-          title="Compra confirmada"
-          message={`El stock se actualizó: ${soldOut ? 'se agotó' : `quedan ${product.stock}`}`}
+          title={t('product.confirmed')}
+          message={
+            soldOut
+              ? t('product.stockSoldOut')
+              : t('product.stockLeft', { count: product.stock })
+          }
           onDismiss={dismissToast}
         />
       )}
@@ -129,14 +136,14 @@ export function ProductPage() {
               error.code === 'PAYMENT_GATEWAY_UNAVAILABLE' ||
               error.code === 'NETWORK_ERROR'
                 ? {
-                    label: 'Reintentar',
+                    label: t('common.retry'),
                     onClick: () =>
                       void dispatch(openCheckout({ productId: id, quantity })),
                   }
                 : undefined
             }
           >
-            {error.message}
+            {errorMessage(t, error)}
           </Banner>
         )}
 
@@ -152,7 +159,7 @@ export function ProductPage() {
 
         <div className="paybar">
           <div className="paybar__total">
-            <span className="muted">Subtotal</span>
+            <span className="muted">{t('product.subtotal')}</span>
             <span className="mono">
               {formatCOP(product.priceInCents * Math.min(quantity, max))}
             </span>
@@ -170,7 +177,7 @@ export function ProductPage() {
               )
             }
           >
-            {soldOut ? 'Agotado' : 'Pagar con tarjeta de crédito'}
+            {t(soldOut ? 'product.soldOut' : 'product.pay')}
           </Button>
         </div>
       </main>

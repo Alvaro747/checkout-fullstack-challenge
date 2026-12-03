@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useT, type MessageKey } from '../i18n';
 import {
   finishCheckout,
   pollTimedOut,
@@ -11,8 +12,8 @@ import { nextPollDelay, POLLING_TIMEOUT_MS } from '../utils/polling';
 import { isFinal, type Transaction } from '../types';
 import { Button } from './ui/Button';
 
-const time = (date: Date) =>
-  date.toLocaleTimeString('es-CO', {
+const time = (date: Date, locale: string) =>
+  date.toLocaleTimeString(locale, {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -74,13 +75,14 @@ function usePolling(transaction: Transaction) {
 }
 
 function PendingView({ transaction }: { transaction: Transaction }) {
+  const { t, locale } = useT();
   const { timedOut, retry } = usePolling(transaction);
   const [sentAt] = useState(() => new Date());
   return (
     <main className="pending" aria-labelledby="pending-title">
       <header className="pending__bar">
         <span className="pending__brand">Molienda</span>
-        <span className="pending__step">Paso 4 de 4</span>
+        <span className="pending__step">{t('pending.step')}</span>
       </header>
       <div className="pending__body">
         <div
@@ -91,7 +93,7 @@ function PendingView({ transaction }: { transaction: Transaction }) {
           <span className="rings__core" />
         </div>
         <p id="pending-title" className="pending__label">
-          Procesando el pago de
+          {t('pending.processing')}
         </p>
         <p className="pending__amount mono">
           {formatCOP(transaction.amounts.totalAmountInCents)}
@@ -102,66 +104,81 @@ function PendingView({ transaction }: { transaction: Transaction }) {
         </p>
         <ol className="timeline">
           <li className="timeline__item timeline__item--done">
-            Pedido creado{' '}
+            {t('pending.created')}{' '}
             <time className="mono">
-              {time(new Date(transaction.createdAt))}
+              {time(new Date(transaction.createdAt), locale)}
             </time>
           </li>
           <li className="timeline__item timeline__item--done">
-            Enviado a tu banco <time className="mono">{time(sentAt)}</time>
+            {t('pending.sent')}{' '}
+            <time className="mono">{time(sentAt, locale)}</time>
           </li>
           <li
             className="timeline__item timeline__item--current"
             aria-live="polite"
           >
-            {timedOut ? 'Tu pago sigue en proceso' : 'Esperando confirmación…'}
+            {t(timedOut ? 'pending.stillProcessing' : 'pending.waiting')}
           </li>
         </ol>
         {timedOut ? (
           <Button variant="primary" onClick={retry}>
-            Consultar de nuevo
+            {t('pending.checkAgain')}
           </Button>
         ) : (
-          <p className="pending__hint">
-            Puedes recargar o cerrar la app: retomamos donde ibas.
-          </p>
+          <p className="pending__hint">{t('pending.hint')}</p>
         )}
       </div>
     </main>
   );
 }
 
-const COPY = {
-  APPROVED: { title: '¡Pago aprobado!', icon: '✓' },
-  DECLINED: { title: 'Pago rechazado', icon: '!' },
-  VOIDED: { title: 'Pago anulado', icon: '!' },
-  ERROR: { title: 'No pudimos procesar el pago', icon: '!' },
-} as const;
+type FinalStatus = Exclude<Transaction['status'], 'PENDING'>;
 
-const DELIVERY_LABEL = {
-  PENDING: 'Pendiente',
-  ASSIGNED: 'Entrega asignada',
-  ON_HOLD: 'En espera de reembolso',
-  CANCELLED: 'Cancelada',
-} as const;
+const MESSAGE: Record<Exclude<FinalStatus, 'APPROVED'>, MessageKey> = {
+  DECLINED: 'result.declinedText',
+  VOIDED: 'result.voidedText',
+  ERROR: 'result.errorText',
+};
+
+/** Tras un pago aprobado se vuelve solo al producto (paso 5 del PDF), salvo que el usuario se quede. */
+export const AUTO_RETURN_SECONDS = 10;
+
+function useAutoReturn(enabled: boolean, onReturn: () => void) {
+  const [seconds, setSeconds] = useState(AUTO_RETURN_SECONDS);
+  const [active, setActive] = useState(enabled);
+  useEffect(() => {
+    if (!active) return;
+    if (seconds <= 0) {
+      onReturn();
+      return;
+    }
+    const timer = setTimeout(() => setSeconds((n) => n - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [active, seconds, onReturn]);
+  return { active, seconds, stop: () => setActive(false) };
+}
 
 function FinalView({ transaction }: { transaction: Transaction }) {
   const dispatch = useAppDispatch();
-  const status = transaction.status as keyof typeof COPY;
+  const { t } = useT();
+  const status = transaction.status as FinalStatus;
   const approved = status === 'APPROVED';
+  const backToProduct = useCallback(
+    () => void dispatch(finishCheckout()),
+    [dispatch],
+  );
+  const autoReturn = useAutoReturn(approved, backToProduct);
   const onHold = transaction.delivery.status === 'ON_HOLD';
   const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => titleRef.current?.focus(), []);
 
-  const message = approved
-    ? onHold
-      ? 'Tu pago se aprobó, pero el producto se agotó justo antes. Te devolveremos el dinero.'
-      : 'Tu pedido quedó asignado para entrega.'
-    : status === 'DECLINED'
-      ? 'Tu banco no aprobó la transacción. No se realizó ningún cobro y el producto sigue disponible.'
-      : status === 'VOIDED'
-        ? 'La transacción fue anulada. No se realizó ningún cobro.'
-        : 'Hubo un problema con el sistema de pagos. No se realizó ningún cobro; puedes intentarlo de nuevo.';
+  const message = t(
+    status === 'APPROVED'
+      ? onHold
+        ? 'result.onHoldText'
+        : 'result.approvedText'
+      : MESSAGE[status],
+  );
 
   return (
     <main
@@ -171,7 +188,7 @@ function FinalView({ transaction }: { transaction: Transaction }) {
       <header className="result__bar">Molienda</header>
       <div className="result__body">
         <span className="result__icon" aria-hidden="true">
-          {COPY[status].icon}
+          {approved ? '✓' : '!'}
         </span>
         <h1
           id="result-title"
@@ -179,20 +196,22 @@ function FinalView({ transaction }: { transaction: Transaction }) {
           tabIndex={-1}
           ref={titleRef}
         >
-          {COPY[status].title}
+          {t(`result.${status}`)}
         </h1>
         <p className="result__text">{message}</p>
         {transaction.statusMessage && !approved && (
-          <p className="result__reason">Motivo: {transaction.statusMessage}</p>
+          <p className="result__reason">
+            {t('result.reason', { reason: transaction.statusMessage })}
+          </p>
         )}
         <dl className="receipt receipt--card">
           <div className="receipt__row">
-            <dt>Referencia</dt>
+            <dt>{t('result.reference')}</dt>
             <dd className="mono">{transaction.reference}</dd>
           </div>
           {approved && (
             <div className="receipt__row">
-              <dt>Total pagado</dt>
+              <dt>{t('result.totalPaid')}</dt>
               <dd className="mono">
                 {formatCOP(transaction.amounts.totalAmountInCents)}
               </dd>
@@ -200,26 +219,22 @@ function FinalView({ transaction }: { transaction: Transaction }) {
           )}
           {card(transaction) && (
             <div className="receipt__row">
-              <dt>Tarjeta</dt>
+              <dt>{t('result.card')}</dt>
               <dd className="mono">{card(transaction)}</dd>
             </div>
           )}
           {approved && (
             <div className="receipt__row">
-              <dt>Entrega</dt>
+              <dt>{t('result.delivery')}</dt>
               <dd>{transaction.delivery.addressLine}</dd>
             </div>
           )}
           <div className="receipt__row">
-            <dt>Estado</dt>
+            <dt>{t('result.status')}</dt>
             <dd>
-              {approved
-                ? DELIVERY_LABEL[transaction.delivery.status]
-                : status === 'DECLINED'
-                  ? 'Rechazado'
-                  : status === 'VOIDED'
-                    ? 'Anulado'
-                    : 'Error'}
+              {status === 'APPROVED'
+                ? t(`result.delivery${transaction.delivery.status}`)
+                : t(`result.status${status}`)}
             </dd>
           </div>
         </dl>
@@ -227,16 +242,28 @@ function FinalView({ transaction }: { transaction: Transaction }) {
       <div className="result__actions">
         {!approved && (
           <Button block onClick={() => dispatch(retryWithAnotherCard())}>
-            Intentar con otra tarjeta
+            {t('result.anotherCard')}
           </Button>
         )}
         <Button
           block
           variant={approved ? 'primary' : 'secondary'}
-          onClick={() => void dispatch(finishCheckout())}
+          onClick={backToProduct}
         >
-          Volver al producto
+          {t('result.backToProduct')}
         </Button>
+        {autoReturn.active && (
+          <p className="result__auto" aria-live="polite">
+            {t('result.autoReturn', { seconds: autoReturn.seconds })} ·{' '}
+            <button
+              type="button"
+              className="link-btn"
+              onClick={autoReturn.stop}
+            >
+              {t('result.stay')}
+            </button>
+          </p>
+        )}
       </div>
     </main>
   );

@@ -1,3 +1,4 @@
+import { es } from '../i18n/messages';
 import { delivery, departments } from '../test/fixtures';
 import {
   citiesOf,
@@ -18,7 +19,7 @@ describe('validateDelivery', () => {
   it.each<[Partial<DeliveryForm>, keyof DeliveryForm, string]>([
     [{ fullName: 'Al' }, 'fullName', 'Escribe el nombre de quien recibe.'],
     [{ fullName: 'Ana <script>' }, 'fullName', 'Usa solo letras y espacios.'],
-    [{ fullName: 'A'.repeat(81) }, 'fullName', 'Máximo 80 caracteres.'],
+    [{ fullName: 'A'.repeat(81) }, 'fullName', 'Es demasiado largo.'],
     [{ email: '' }, 'email', 'Escribe tu email.'],
     [
       { email: 'ana@correo' },
@@ -54,14 +55,14 @@ describe('validateDelivery', () => {
     ],
   ])('%j → %s', (change, field, message) => {
     expect(
-      validateDelivery({ ...delivery, ...change }, departments)[field],
+      es[validateDelivery({ ...delivery, ...change }, departments)[field]!],
     ).toBe(message);
   });
 
   it('rejects any place while the list is not loaded', () => {
     expect(validateDelivery(delivery, [])).toMatchObject({
-      region: 'Elige el departamento de la lista.',
-      city: 'Primero elige el departamento.',
+      region: 'validation.region',
+      city: 'validation.regionFirst',
     });
   });
 

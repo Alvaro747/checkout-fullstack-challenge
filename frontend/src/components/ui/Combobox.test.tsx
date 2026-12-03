@@ -32,6 +32,7 @@ function Harness({
         onBlur={onBlur}
         disabled={disabled}
         hint="Elige de la lista"
+        noResults={(query) => `Sin resultados para «${query}»`}
       />
       <output data-testid="value">{value}</output>
       <button>Fuera</button>
@@ -128,6 +129,20 @@ describe('Combobox', () => {
   it('can be disabled', () => {
     render(<Harness disabled />);
     expect(input()).toBeDisabled();
+  });
+
+  it('has a default empty text', async () => {
+    const user = userEvent.setup();
+    render(
+      <Combobox
+        label="Ciudad"
+        options={['Cali']}
+        value=""
+        onChange={jest.fn()}
+      />,
+    );
+    await user.type(screen.getByRole('combobox'), 'zz');
+    expect(screen.getByText('«zz»: 0')).toBeInTheDocument();
   });
 
   it('shows the error', () => {

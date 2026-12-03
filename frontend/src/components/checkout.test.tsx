@@ -51,6 +51,11 @@ describe('CardDeliveryModal · tarjeta', () => {
     const next = screen.getByRole('button', { name: 'Continuar' });
     expect(next).toBeDisabled();
 
+    await user.type(screen.getByLabelText('Número de tarjeta'), '4242');
+    expect(document.querySelector('.card-preview__number')).toHaveTextContent(
+      '4242 •••• •••• ••••',
+    );
+    await user.clear(screen.getByLabelText('Número de tarjeta'));
     await user.type(
       screen.getByLabelText('Número de tarjeta'),
       '5555555555554444',
@@ -138,7 +143,9 @@ describe('CardDeliveryModal · tarjeta', () => {
     await fillCard(user);
     await user.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(
-      await screen.findByText('La pasarela no aceptó esta tarjeta.'),
+      await screen.findByText(
+        'La pasarela no aceptó esta tarjeta. Revisa los datos o usa otra tarjeta.',
+      ),
     ).toBeInTheDocument();
   });
 
@@ -164,7 +171,7 @@ describe('CardDeliveryModal · tarjeta', () => {
         config,
         card: savedCard,
         cardToken: 'tok_1',
-        notice: 'Vuelve a ingresar tu tarjeta.',
+        notice: 'checkout.reenterCard',
       },
     });
     expect(screen.getByText('VISA •••• 4242')).toBeInTheDocument();
@@ -416,7 +423,7 @@ describe('SummaryBackdrop', () => {
       },
     });
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Demasiados intentos. Intenta de nuevo en 30 s.',
+      'Demasiados intentos. Espera un momento. Intenta de nuevo en 30 s.',
     );
     expect(
       screen.queryByRole('button', { name: 'Reintentar' }),
@@ -571,6 +578,73 @@ describe('ResultScreen', () => {
         reference: approved.reference,
       }),
     );
+  });
+
+  it('APPROVED: goes back to the product by itself after a countdown', async () => {
+    jest.useFakeTimers();
+    jest
+      .spyOn(api, 'getStock')
+      .mockResolvedValue({ productId: product.id, stock: 11, available: true });
+    const { store } = renderWithStore(<ResultScreen />, {
+      checkout: {
+        step: 'RESULT',
+        productId: product.id,
+        transaction: transaction({ status: 'APPROVED' }),
+      },
+    });
+    expect(
+      screen.getByText(/Volvemos al producto en 10 s/),
+    ).toBeInTheDocument();
+    // Cada segundo re-renderiza y programa el siguiente: se avanza de a un segundo.
+    const tick = () => act(() => jest.advanceTimersByTimeAsync(1000));
+    for (let i = 0; i < 3; i++) await tick();
+    expect(screen.getByText(/Volvemos al producto en 7 s/)).toBeInTheDocument();
+    for (let i = 0; i < 8; i++) await tick();
+    expect(store.getState().checkout.step).toBe('PRODUCT');
+    expect(store.getState().checkout.confirmation?.productId).toBe(product.id);
+  });
+
+  it('APPROVED: the user can stay on the result', async () => {
+    jest.useFakeTimers();
+    const { store } = renderWithStore(<ResultScreen />, {
+      checkout: {
+        step: 'RESULT',
+        productId: product.id,
+        transaction: transaction({ status: 'APPROVED' }),
+      },
+    });
+    act(() => screen.getByRole('button', { name: 'Quedarme aquí' }).click());
+    expect(screen.queryByText(/Volvemos al producto/)).not.toBeInTheDocument();
+    await act(() => jest.advanceTimersByTimeAsync(15000));
+    expect(store.getState().checkout.step).toBe('RESULT');
+  });
+
+  it('a declined payment never leaves by itself (the user may want another card)', () => {
+    renderWithStore(<ResultScreen />, {
+      checkout: {
+        step: 'RESULT',
+        transaction: transaction({ status: 'DECLINED' }),
+      },
+    });
+    expect(screen.queryByText(/Volvemos al producto/)).not.toBeInTheDocument();
+  });
+
+  it('can be shown in English', () => {
+    const { store } = renderWithStore(<ResultScreen />, {
+      checkout: {
+        step: 'RESULT',
+        transaction: transaction({ status: 'DECLINED' }),
+      },
+    });
+    act(() => {
+      store.dispatch({ type: 'ui/languageChanged', payload: 'en' });
+    });
+    expect(
+      screen.getByRole('heading', { name: 'Payment declined' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Try another card' }),
+    ).toBeInTheDocument();
   });
 
   it('APPROVED but out of stock: explains the refund', () => {

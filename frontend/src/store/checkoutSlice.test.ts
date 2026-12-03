@@ -118,7 +118,7 @@ describe('submitCard', () => {
     const tokenize = jest
       .spyOn(tokenizer, 'tokenizeCard')
       .mockResolvedValue({ token: 'tok_9', brand: null, lastFour: '' });
-    const s = store({ step: 'CARD', config, notice: 'x' });
+    const s = store({ step: 'CARD', config, notice: 'checkout.reenterCard' });
     const pending = s.dispatch(submitCard(card));
     expect(state(s).busy).toBe(true);
     await pending;
@@ -146,7 +146,7 @@ describe('submitCard', () => {
     await s.dispatch(submitCard(card));
     expect(state(s)).toMatchObject({
       step: 'CARD',
-      cardError: 'No aceptada',
+      cardError: 'error.CARD_TOKENIZATION_FAILED',
       error: null,
     });
   });
@@ -292,43 +292,34 @@ describe('payOrder', () => {
       step: 'PRODUCT',
       quantity: 2,
       transaction: null,
-      error: {
-        code: 'OUT_OF_STOCK',
-        message:
-          'Solo quedan 2 unidades. Ajustamos la cantidad; no se hizo ningún cobro.',
-      },
+      error: { code: 'OUT_OF_STOCK', details: { available: 2, requested: 5 } },
     });
   });
 
-  it.each([
-    [
-      1,
-      'Solo quedan 1 unidad. Ajustamos la cantidad; no se hizo ningún cobro.',
-    ],
-    [0, 'Se agotó este producto mientras comprabas. No se hizo ningún cobro.'],
-    [
-      undefined,
-      'Se agotó este producto mientras comprabas. No se hizo ningún cobro.',
-    ],
-  ])('OUT_OF_STOCK with %s available', async (available, message) => {
-    jest
-      .spyOn(api, 'createTransaction')
-      .mockRejectedValue(
-        new ApiError(
-          'OUT_OF_STOCK',
-          'x',
-          409,
-          available === undefined ? undefined : { available },
-        ),
-      );
-    jest
-      .spyOn(api, 'getStock')
-      .mockResolvedValue({ productId: product.id, stock: 0, available: false });
-    const s = store({ ...readyToPay, quantity: 3 });
-    await s.dispatch(payOrder());
-    expect(state(s).error?.message).toBe(message);
-    expect(state(s).quantity).toBe(1);
-  });
+  it.each([1, 0, undefined])(
+    'OUT_OF_STOCK with %s available',
+    async (available) => {
+      jest
+        .spyOn(api, 'createTransaction')
+        .mockRejectedValue(
+          new ApiError(
+            'OUT_OF_STOCK',
+            'x',
+            409,
+            available === undefined ? undefined : { available },
+          ),
+        );
+      jest.spyOn(api, 'getStock').mockResolvedValue({
+        productId: product.id,
+        stock: 0,
+        available: false,
+      });
+      const s = store({ ...readyToPay, quantity: 3 });
+      await s.dispatch(payOrder());
+      expect(state(s).error?.code).toBe('OUT_OF_STOCK');
+      expect(state(s).quantity).toBe(1);
+    },
+  );
 
   it('on PAYMENT_DATA_REJECTED asks for the card again and drops the transaction', async () => {
     jest
@@ -343,7 +334,7 @@ describe('payOrder', () => {
       cardToken: null,
       delivery,
     });
-    expect(state(s).cardError).toContain('no se hizo ningún cobro');
+    expect(state(s).cardError).toBe('error.PAYMENT_DATA_REJECTED');
   });
 
   it('on TRANSACTION_NOT_FOUND drops the stale transaction', async () => {
@@ -477,7 +468,7 @@ describe('reducers', () => {
     noToken.dispatch(deliverySubmitted(delivery));
     expect(state(noToken)).toMatchObject({
       step: 'CARD',
-      notice: 'Por seguridad, vuelve a ingresar los datos de tu tarjeta.',
+      notice: 'checkout.reenterCard',
     });
   });
 
@@ -514,8 +505,8 @@ describe('reducers', () => {
     const s = store({
       step: 'CARD',
       error: { code: 'INTERNAL_ERROR', message: 'x' },
-      cardError: 'x',
-      notice: 'x',
+      cardError: 'error.CARD_TOKENIZATION_FAILED',
+      notice: 'checkout.reenterCard',
       confirmation: { productId: 'p', reference: 'r' },
     });
     s.dispatch(deliveryChanged(delivery));

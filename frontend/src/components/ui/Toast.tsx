@@ -1,3 +1,4 @@
+import { useT } from '../../i18n';
 import { useEffect } from 'react';
 
 interface ToastProps {
@@ -13,6 +14,7 @@ export function Toast({
   onDismiss,
   durationMs = 5000,
 }: ToastProps) {
+  const { t } = useT();
   useEffect(() => {
     const timer = setTimeout(onDismiss, durationMs);
     return () => clearTimeout(timer);
@@ -30,7 +32,7 @@ export function Toast({
       <button
         type="button"
         className="toast__close"
-        aria-label="Cerrar aviso"
+        aria-label={t('common.dismiss')}
         onClick={onDismiss}
       >
         ✕

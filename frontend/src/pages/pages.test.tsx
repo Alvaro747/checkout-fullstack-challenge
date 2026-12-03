@@ -158,18 +158,26 @@ describe('ProductPage', () => {
       checkout: {
         productId: product.id,
         quantity: 2,
-        error: { code: 'OUT_OF_STOCK', message: 'Solo quedan 2 unidades.' },
+        error: {
+          code: 'OUT_OF_STOCK',
+          message: 'x',
+          details: { available: 2 },
+        },
       },
     });
     expect(
-      await screen.findByText('Solo quedan 2 unidades.'),
+      await screen.findByText(
+        'Solo quedan 2 unidades. Ajustamos la cantidad; no se hizo ningún cobro.',
+      ),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Reintentar' }),
     ).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cerrar aviso' }));
     expect(
-      screen.queryByText('Solo quedan 2 unidades.'),
+      screen.queryByText(
+        'Solo quedan 2 unidades. Ajustamos la cantidad; no se hizo ningún cobro.',
+      ),
     ).not.toBeInTheDocument();
   });
 

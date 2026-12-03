@@ -1,3 +1,4 @@
+import { useT } from '../../i18n';
 import type { ReactNode } from 'react';
 
 interface BannerProps {
@@ -13,6 +14,7 @@ export function Banner({
   action,
   onDismiss,
 }: BannerProps) {
+  const { t } = useT();
   return (
     <div
       className={`banner banner--${tone}`}
@@ -32,7 +34,7 @@ export function Banner({
         <button
           type="button"
           className="banner__close"
-          aria-label="Cerrar aviso"
+          aria-label={t('common.dismiss')}
           onClick={onDismiss}
         >
           ✕

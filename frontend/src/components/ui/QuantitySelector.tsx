@@ -1,3 +1,4 @@
+import { useT } from '../../i18n';
 interface QuantitySelectorProps {
   value: number;
   max: number;
@@ -12,19 +13,20 @@ export function QuantitySelector({
   onChange,
   disabled,
 }: QuantitySelectorProps) {
+  const { t } = useT();
   return (
     <div className="qty" role="group" aria-labelledby="qty-label">
       <div className="qty__text">
         <span id="qty-label" className="qty__label">
-          Cantidad
+          {t('quantity.label')}
         </span>
-        <span className="qty__hint">Máximo {max}</span>
+        <span className="qty__hint">{t('quantity.max', { count: max })}</span>
       </div>
       <div className="qty__controls">
         <button
           type="button"
           className="qty__btn"
-          aria-label="Quitar una unidad"
+          aria-label={t('quantity.less')}
           disabled={disabled || value <= 1}
           onClick={() => onChange(value - 1)}
         >
@@ -36,7 +38,7 @@ export function QuantitySelector({
         <button
           type="button"
           className="qty__btn"
-          aria-label="Agregar una unidad"
+          aria-label={t('quantity.more')}
           disabled={disabled || value >= max}
           onClick={() => onChange(value + 1)}
         >

@@ -1,3 +1,5 @@
+import type { MessageKey } from '../i18n/messages';
+
 /**
  * Reglas de la tarjeta: funciones puras, sin React ni red.
  * El número completo y el CVC solo existen en el formulario; nunca se guardan.
@@ -13,7 +15,8 @@ export interface CardForm {
   installments: number;
 }
 
-export type CardErrors = Partial<Record<keyof CardForm, string>>;
+/** Cada error es una clave de texto (i18n). */
+export type CardErrors = Partial<Record<keyof CardForm, MessageKey>>;
 
 export const MAX_INSTALLMENTS = 36;
 const HOLDER = /^[A-Za-zÀ-ÖØ-öø-ÿ' .-]+$/;
@@ -88,35 +91,35 @@ export const lastFour = (number: string): string =>
 export const maskedNumber = (brand: CardBrand | null, last4: string): string =>
   `${brand ?? 'Tarjeta'} •••• ${last4}`;
 
-function numberError(number: string): string | undefined {
+function numberError(number: string): MessageKey | undefined {
   const digits = digitsOnly(number);
-  if (!digits) return 'Ingresa el número de la tarjeta.';
+  if (!digits) return 'validation.cardNumberRequired';
   const brand = detectBrand(digits);
-  if (!brand) return 'Solo aceptamos VISA y MasterCard.';
+  if (!brand) return 'validation.cardBrand';
   if (!LENGTHS[brand].includes(digits.length))
-    return 'El número está incompleto.';
-  if (!isValidLuhn(digits)) return 'Revisa el número: no es válido.';
+    return 'validation.cardIncomplete';
+  if (!isValidLuhn(digits)) return 'validation.cardLuhn';
   return undefined;
 }
 
-function expiryError(expiry: string, now: Date): string | undefined {
-  if (!expiry) return 'Ingresa la fecha de vencimiento.';
+function expiryError(expiry: string, now: Date): MessageKey | undefined {
+  if (!expiry) return 'validation.expiryRequired';
   const parsed = parseExpiry(expiry);
-  if (!parsed) return 'Usa el formato MM/AA.';
+  if (!parsed) return 'validation.expiryFormat';
   const year = 2000 + Number(parsed.year);
   const month = Number(parsed.month);
   const current = now.getFullYear() * 12 + now.getMonth() + 1;
   const value = year * 12 + month;
-  if (value < current) return 'La tarjeta está vencida.';
-  if (year > now.getFullYear() + 20) return 'Revisa el año de vencimiento.';
+  if (value < current) return 'validation.expired';
+  if (year > now.getFullYear() + 20) return 'validation.expiryYear';
   return undefined;
 }
 
-function holderError(holder: string): string | undefined {
+function holderError(holder: string): MessageKey | undefined {
   const name = holder.trim().replace(/\s+/g, ' ');
-  if (name.length < 5) return 'Escribe el nombre como aparece en la tarjeta.';
-  if (name.length > 80) return 'El nombre es demasiado largo.';
-  if (!HOLDER.test(name)) return 'Usa solo letras y espacios.';
+  if (name.length < 5) return 'validation.holderRequired';
+  if (name.length > 80) return 'validation.holderTooLong';
+  if (!HOLDER.test(name)) return 'validation.lettersOnly';
   return undefined;
 }
 
@@ -127,14 +130,14 @@ export function validateCard(
   const errors: CardErrors = {
     number: numberError(form.number),
     expiry: expiryError(form.expiry, now),
-    cvc: /^\d{3}$/.test(form.cvc) ? undefined : 'El CVC tiene 3 dígitos.',
+    cvc: /^\d{3}$/.test(form.cvc) ? undefined : 'validation.cvc',
     holder: holderError(form.holder),
     installments:
       Number.isInteger(form.installments) &&
       form.installments >= 1 &&
       form.installments <= MAX_INSTALLMENTS
         ? undefined
-        : `Elige entre 1 y ${MAX_INSTALLMENTS} cuotas.`,
+        : 'validation.installments',
   };
   return Object.fromEntries(
     Object.entries(errors).filter(([, message]) => message !== undefined),

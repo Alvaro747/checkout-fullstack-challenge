@@ -17,6 +17,7 @@ import {
   type DeliveryForm,
 } from '../utils/delivery';
 import type { AppError, CheckoutConfig, Transaction } from '../types';
+import type { MessageKey } from '../i18n/messages';
 import { refreshStock } from './productsSlice';
 
 /** PRODUCT → CARD → DELIVERY → SUMMARY → RESULT → PRODUCT */
@@ -42,8 +43,9 @@ export interface CheckoutState {
   transaction: Transaction | null;
   busy: boolean;
   error: AppError | null;
-  cardError: string | null;
-  notice: string | null;
+  /** Claves de texto (i18n): la interfaz las traduce al idioma actual. */
+  cardError: MessageKey | null;
+  notice: MessageKey | null;
   pollTimedOut: boolean;
   /** Compra aprobada recién cerrada: la página de producto muestra el aviso con el stock nuevo. */
   confirmation: { productId: string; reference: string } | null;
@@ -189,13 +191,6 @@ export const finishCheckout = createAsyncThunk<void, void, ThunkApi>(
   },
 );
 
-function outOfStockMessage(error: AppError): string {
-  const available = Number(error.details?.available ?? 0);
-  if (available <= 0)
-    return 'Se agotó este producto mientras comprabas. No se hizo ningún cobro.';
-  return `Solo quedan ${available} ${available === 1 ? 'unidad' : 'unidades'}. Ajustamos la cantidad; no se hizo ningún cobro.`;
-}
-
 const checkoutSlice = createSlice({
   name: 'checkout',
   initialState: initialCheckoutState,
@@ -223,8 +218,7 @@ const checkoutSlice = createSlice({
         state.step = 'SUMMARY';
       } else {
         state.step = 'CARD';
-        state.notice =
-          'Por seguridad, vuelve a ingresar los datos de tu tarjeta.';
+        state.notice = 'checkout.reenterCard';
       }
     },
     /** Volver a un paso del modal para editar: una transacción sin cobrar ya no sirve. */
@@ -318,7 +312,7 @@ const checkoutSlice = createSlice({
       .addCase(submitCard.rejected, (state, { payload }) => {
         state.busy = false;
         if (payload?.code === 'CARD_TOKENIZATION_FAILED')
-          state.cardError = payload.message;
+          state.cardError = 'error.CARD_TOKENIZATION_FAILED';
         else state.error = payload ?? null;
       })
       .addCase(payOrder.pending, (state) => {
@@ -340,7 +334,7 @@ const checkoutSlice = createSlice({
             state.quantity = Math.max(1, Math.min(state.quantity, available));
             state.transaction = null;
             state.step = 'PRODUCT';
-            state.error = { ...error, message: outOfStockMessage(error) };
+            state.error = error;
             break;
           }
           case 'PAYMENT_DATA_REJECTED':
@@ -348,8 +342,7 @@ const checkoutSlice = createSlice({
             state.card = null;
             state.cardToken = null;
             state.step = 'CARD';
-            state.cardError =
-              'La pasarela rechazó los datos de la tarjeta. Revísalos o usa otra tarjeta; no se hizo ningún cobro.';
+            state.cardError = 'error.PAYMENT_DATA_REJECTED';
             break;
           case 'TRANSACTION_NOT_FOUND':
             state.transaction = null;

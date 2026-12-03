@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useT, type MessageKey } from '../i18n';
 import { deliveryChanged, deliverySubmitted } from '../store/checkoutSlice';
 import { fetchLocations } from '../store/locationsSlice';
 import { useAppDispatch, useAppSelector } from '../store';
@@ -21,6 +22,7 @@ type Field = keyof DeliveryValues;
  */
 export function DeliveryForm() {
   const dispatch = useAppDispatch();
+  const { t } = useT();
   const form = useAppSelector((state) => state.checkout.delivery);
   const acceptance = useAppSelector(
     (state) => state.checkout.config?.acceptance,
@@ -45,7 +47,10 @@ export function DeliveryForm() {
 
   const errors = validateDelivery(form, departments);
   const valid = Object.keys(errors).length === 0;
-  const show = (field: Field) => (touched[field] ? errors[field] : undefined);
+  const show = (field: Field) => {
+    const error = touched[field] ? errors[field] : undefined;
+    return error && t(error);
+  };
   const update = (field: Field, value: string | boolean) =>
     dispatch(deliveryChanged({ ...form, [field]: value }));
   const blur = (field: Field) => () =>
@@ -59,11 +64,11 @@ export function DeliveryForm() {
 
   const text = (
     field: Exclude<Field, 'acceptTerms' | 'acceptPersonalData'>,
-    label: string,
+    label: MessageKey,
     props: Partial<Parameters<typeof TextField>[0]> = {},
   ) => (
     <TextField
-      label={label}
+      label={t(label)}
       name={field}
       value={form[field]}
       onChange={(event) => update(field, event.target.value)}
@@ -75,19 +80,19 @@ export function DeliveryForm() {
 
   return (
     <form className="sheet__form" onSubmit={onSubmit} noValidate>
-      {text('fullName', 'Nombre de quien recibe', {
+      {text('fullName', 'delivery.fullName', {
         autoComplete: 'name',
         maxLength: 80,
       })}
       <div className="grid-2">
-        {text('email', 'Email', {
+        {text('email', 'delivery.email', {
           type: 'email',
           inputMode: 'email',
           autoComplete: 'email',
           autoCapitalize: 'off',
           maxLength: 254,
         })}
-        {text('phoneNumber', 'Celular', {
+        {text('phoneNumber', 'delivery.phone', {
           type: 'tel',
           inputMode: 'tel',
           autoComplete: 'tel-national',
@@ -95,7 +100,7 @@ export function DeliveryForm() {
           maxLength: 14,
         })}
       </div>
-      {text('addressLine', 'Dirección', {
+      {text('addressLine', 'delivery.address', {
         autoComplete: 'street-address',
         placeholder: 'Cl. 10 #5-20, apto 301',
         maxLength: 120,
@@ -103,20 +108,21 @@ export function DeliveryForm() {
       {locations.status === 'failed' && (
         <Banner
           action={{
-            label: 'Reintentar',
+            label: t('common.retry'),
             onClick: () => void dispatch(fetchLocations()),
           }}
         >
-          No pudimos cargar los departamentos y ciudades.
+          {t('delivery.locationsFailed')}
         </Banner>
       )}
       <div className="grid-2">
         <Combobox
-          label="Departamento"
+          label={t('delivery.region')}
           name="region"
           options={departmentNames}
           value={form.region}
-          placeholder={loading ? 'Cargando…' : 'Busca o elige'}
+          placeholder={t(loading ? 'delivery.loading' : 'delivery.search')}
+          noResults={(query) => t('delivery.noResults', { query })}
           disabled={loading}
           onChange={(region) =>
             // Otro departamento: la ciudad anterior ya no aplica.
@@ -134,11 +140,14 @@ export function DeliveryForm() {
           error={show('region')}
         />
         <Combobox
-          label="Ciudad"
+          label={t('delivery.city')}
           name="city"
           options={cities}
           value={form.city}
-          placeholder={form.region ? 'Busca o elige' : 'Elige el departamento'}
+          placeholder={t(
+            form.region ? 'delivery.search' : 'delivery.chooseRegionFirst',
+          )}
+          noResults={(query) => t('delivery.noResults', { query })}
           disabled={loading || cities.length === 0}
           onChange={(city) => update('city', city)}
           onBlur={blur('city')}
@@ -147,7 +156,7 @@ export function DeliveryForm() {
       </div>
 
       <fieldset className="consents">
-        <legend className="visually-hidden">Autorizaciones</legend>
+        <legend className="visually-hidden">{t('delivery.consents')}</legend>
         <label className="check">
           <input
             type="checkbox"
@@ -155,16 +164,11 @@ export function DeliveryForm() {
             onChange={(event) => update('acceptTerms', event.target.checked)}
             onBlur={blur('acceptTerms')}
           />
-          <span>
-            Acepto el{' '}
-            <a
-              href={acceptance?.acceptancePermalink}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              reglamento de usuarios
-            </a>
-          </span>
+          <Consent
+            text={t('delivery.acceptTerms')}
+            link={t('delivery.termsLink')}
+            href={acceptance?.acceptancePermalink}
+          />
         </label>
         <label className="check">
           <input
@@ -175,16 +179,11 @@ export function DeliveryForm() {
             }
             onBlur={blur('acceptPersonalData')}
           />
-          <span>
-            Autorizo el{' '}
-            <a
-              href={acceptance?.personalAuthPermalink}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              tratamiento de mis datos personales
-            </a>
-          </span>
+          <Consent
+            text={t('delivery.acceptData')}
+            link={t('delivery.dataLink')}
+            href={acceptance?.personalAuthPermalink}
+          />
         </label>
         {(show('acceptTerms') ?? show('acceptPersonalData')) && (
           <p className="field__message field__message--error" role="alert">
@@ -195,9 +194,31 @@ export function DeliveryForm() {
 
       <div className="sheet__actions">
         <Button type="submit" block disabled={!valid}>
-          Ver resumen
+          {t('delivery.submit')}
         </Button>
       </div>
     </form>
+  );
+}
+
+/** «Acepto el {link}»: el enlace va dentro del texto traducido. */
+function Consent({
+  text,
+  link,
+  href,
+}: {
+  text: string;
+  link: string;
+  href?: string;
+}) {
+  const [before = '', after = ''] = text.split('{link}');
+  return (
+    <span>
+      {before}
+      <a href={href} target="_blank" rel="noopener noreferrer">
+        {link}
+      </a>
+      {after}
+    </span>
   );
 }

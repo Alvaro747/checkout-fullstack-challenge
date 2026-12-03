@@ -1,3 +1,5 @@
+import { useT } from '../i18n';
+import { errorMessage } from '../i18n/errors';
 import { useEffect } from 'react';
 import { Link, Navigate } from 'react-router';
 import { fetchProducts } from '../store/productsSlice';
@@ -9,6 +11,7 @@ import { StockChip } from '../components/ui/StockChip';
 
 export function CatalogPage() {
   const dispatch = useAppDispatch();
+  const { t } = useT();
   const { items, listStatus, listError } = useAppSelector(
     (state) => state.products,
   );
@@ -27,20 +30,20 @@ export function CatalogPage() {
       <AppHeader />
       <main className="catalog">
         <div className="catalog__intro">
-          <h1 className="display">Equipo para tu café</h1>
+          <h1 className="display">{t('catalog.title')}</h1>
           <p className="muted">
-            {items.length || 5} productos · envío a todo Colombia
+            {t('catalog.subtitle', { count: items.length || 5 })}
           </p>
         </div>
 
         {listError && (
           <Banner
             action={{
-              label: 'Reintentar',
+              label: t('common.retry'),
               onClick: () => void dispatch(fetchProducts()),
             }}
           >
-            {listError.message}
+            {errorMessage(t, listError)}
           </Banner>
         )}
 
@@ -48,7 +51,7 @@ export function CatalogPage() {
           <ul
             className="catalog__grid"
             aria-busy="true"
-            aria-label="Cargando productos"
+            aria-label={t('catalog.loading')}
           >
             {[0, 1, 2, 3, 4].map((n) => (
               <li
@@ -74,7 +77,9 @@ export function CatalogPage() {
                       loading={index < 3 ? 'eager' : 'lazy'}
                     />
                     {index === 0 && (
-                      <span className="tile__badge">Más vendido</span>
+                      <span className="tile__badge">
+                        {t('catalog.bestSeller')}
+                      </span>
                     )}
                   </span>
                   <span className="tile__body">
