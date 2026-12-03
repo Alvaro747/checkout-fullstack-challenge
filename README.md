@@ -160,10 +160,13 @@ sequenceDiagram
   A->>D: reserva el cobro (UPDATE condicional)
   A->>P: cobro firmado (llave privada)
   A-->>F: 202 PENDING
-  loop cada 2, 2, 3, 5 s…
-    F->>A: GET /transactions/:id
-    A->>P: estado
+  loop el servidor, cada 3 s
+    A->>P: ¿resultado de los cobros pendientes?
     A->>D: si es final: estado + stock + entrega (una sola transacción)
+  end
+  loop el front, cada 2, 2, 3, 5 s…
+    F->>A: GET /transactions/:id
+    A-->>F: estado (solo lectura)
   end
 ```
 
@@ -250,7 +253,7 @@ Prefijo `/api/v1`. **Swagger:** https://d2mwssdkhe0cnx.cloudfront.net/api/docs. 
 | **stock** (productos) | `GET /products` · `GET /products/:id` · `GET /products/:id/stock` | Catálogo, detalle y solo el stock disponible |
 | **transactions** | `POST /transactions` → 201 | Crea la transacción en PENDING (los montos los calcula el servidor) |
 | | `POST /transactions/:id/payment` → 202 | Envía el cobro con el token de la tarjeta |
-| | `GET /transactions/:id` | Estado (polling); cierra la transacción cuando hay resultado |
+| | `GET /transactions/:id` | Estado (polling). Solo lee: el cierre lo hace el servidor |
 | **customers** | `GET /customers/:id` | Cliente, con email y celular enmascarados |
 | **deliveries** | `GET /deliveries/:id` | Estado de la entrega |
 | — | `GET /checkout/config` | Tarifas, llave pública y tokens de aceptación |
@@ -276,7 +279,7 @@ Prefijo `/api/v1`. **Swagger:** https://d2mwssdkhe0cnx.cloudfront.net/api/docs. 
 | **Pagado pero agotado** | Si dos clientes pagan las últimas unidades a la vez, el segundo queda APPROVED con la entrega en **ON_HOLD** (requiere reembolso) y el stock nunca queda negativo. |
 | **Doble cobro** | Imposible: antes de cobrar se reserva el pago con un `UPDATE` condicional, y solo una petición lo gana. |
 | **Pasarela que no responde** | Se busca el cobro por referencia. Si existe, se registra. Si no existe, la transacción cierra en ERROR (sin cargo). Si tampoco se puede consultar, queda PENDING y el polling lo resuelve. |
-| **Polling, no webhook** | La URL de eventos se configura en un dashboard compartido que pide VPN; el polling con espera progresiva cubre el caso. |
+| **Polling, no webhook** | La URL de eventos se configura en un dashboard compartido que pide VPN. En su lugar, **el servidor revisa cada 3 s** las transacciones con el cobro enviado y las cierra (estado, stock y entrega): la compra termina aunque el cliente cierre la pestaña, y el `GET` del front solo lee. |
 | **Catálogo** | Se siembran 5 productos (sin endpoint de creación), así que hay una pantalla de catálogo antes del producto. |
 | **Clientes** | Se reutilizan por email **sin sobrescribir** sus datos: desde un checkout anónimo nadie puede cambiar los de otra persona. |
 | **Direcciones** | Departamento y ciudad solo de la DIVIPOLA del DANE, para que no entren datos mal escritos. |
