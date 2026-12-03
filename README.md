@@ -404,8 +404,8 @@ Todo con **Jest**. Los dos proyectos fallan si la cobertura baja del 80 %, tambi
 
 | Proyecto | Tests | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|---|
-| **Backend** (unitarios) | 251 | **98,58 %** | **89,02 %** | **97,93 %** | **99 %** |
-| **Frontend** | 226 | **99,69 %** | **96,77 %** | **99,19 %** | **99,66 %** |
+| **Backend** (unitarios) | 256 | **99,29 %** | **89,09 %** | **98,03 %** | **99,65 %** |
+| **Frontend** | 227 | **99,82 %** | **96,85 %** | **99,62 %** | **99,9 %** |
 
 Además:
 - **Backend e2e:** 13 tests sobre la app completa (compra completa con cierre en el servidor y GET de solo lectura, 409, 400 con todos los campos, ciudad fuera de su departamento, `GET /locations`, rate limiting y `requestId`).
