@@ -8,8 +8,10 @@ import {
 export const STORAGE_KEY = 'molienda.checkout.v1';
 
 /**
- * Lo único que se guarda en localStorage: el progreso no sensible.
- * Nunca el número de la tarjeta, el CVC, el token de la tarjeta ni los tokens de aceptación.
+ * Lo que se guarda para retomar tras recargar, en sessionStorage: sobrevive a la recarga y se
+ * borra al cerrar la pestaña, así los datos de entrega no quedan en el navegador.
+ * Nunca se guardan el número de la tarjeta, el CVC, el token de la tarjeta ni los tokens de aceptación.
+ * (Si la pestaña se cierra durante el pago, la compra igual termina: la cierra el servidor.)
  */
 export type PersistedCheckout = Pick<
   CheckoutState,
@@ -64,17 +66,16 @@ export function restore(saved: unknown): CheckoutState | undefined {
   return {
     ...state,
     step: 'CARD',
-    notice:
-      data.step === 'CARD'
-        ? null
-        : 'Por seguridad, vuelve a ingresar los datos de tu tarjeta.',
+    notice: data.step === 'CARD' ? null : 'checkout.reenterCard',
   };
 }
 
 export function loadCheckout(
-  storage: Storage | undefined = globalThis.localStorage,
+  storage: Storage | undefined = globalThis.sessionStorage,
 ) {
   try {
+    // Versiones anteriores guardaban el checkout en localStorage: se borra.
+    globalThis.localStorage?.removeItem(STORAGE_KEY);
     const raw = storage?.getItem(STORAGE_KEY);
     return raw ? restore(JSON.parse(raw)) : undefined;
   } catch {
@@ -84,7 +85,7 @@ export function loadCheckout(
 
 export function saveCheckout(
   state: CheckoutState,
-  storage: Storage | undefined = globalThis.localStorage,
+  storage: Storage | undefined = globalThis.sessionStorage,
 ): void {
   try {
     if (state.step === 'PRODUCT' && !state.transaction && !state.productId) {

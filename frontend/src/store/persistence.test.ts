@@ -37,9 +37,9 @@ describe('what is saved', () => {
 
   it('writes to storage and clears it once the checkout is reset', () => {
     saveCheckout(inProgress);
-    expect(localStorage.getItem(STORAGE_KEY)).toContain('"step":"SUMMARY"');
+    expect(sessionStorage.getItem(STORAGE_KEY)).toContain('"step":"SUMMARY"');
     saveCheckout(initialCheckoutState);
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
   it('keeps working when storage is full or blocked', () => {
@@ -69,9 +69,7 @@ describe('restore after a reload', () => {
         config: null,
       });
       expect(state?.notice).toBe(
-        step === 'CARD'
-          ? null
-          : 'Por seguridad, vuelve a ingresar los datos de tu tarjeta.',
+        step === 'CARD' ? null : 'checkout.reenterCard',
       );
     },
   );
@@ -114,12 +112,21 @@ describe('restore after a reload', () => {
     expect(restore(saved)).toBeUndefined();
   });
 
+  it('cleans the checkout that older versions left in localStorage', () => {
+    localStorage.setItem(STORAGE_KEY, '{"step":"CARD","productId":"p1"}');
+    loadCheckout();
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
   it('loads from storage and ignores corrupt JSON', () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(toPersisted(inProgress)));
+    sessionStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(toPersisted(inProgress)),
+    );
     expect(loadCheckout()?.step).toBe('CARD');
-    localStorage.setItem(STORAGE_KEY, '{oops');
+    sessionStorage.setItem(STORAGE_KEY, '{oops');
     expect(loadCheckout()).toBeUndefined();
-    localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(STORAGE_KEY);
     expect(loadCheckout()).toBeUndefined();
   });
 });
