@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { createStore } from '../store';
@@ -32,4 +32,16 @@ export function renderWithStore(
     </Provider>,
   );
   return { store, ...result };
+}
+
+/** Para componentes sueltos: un store real en español, sin router. */
+export function withStore(language: 'es' | 'en' = 'es') {
+  const store = createStore(
+    { checkout: initialCheckoutState, ui: { language } },
+    false,
+  );
+  const Wrapper = ({ children }: { children: ReactNode }) => (
+    <Provider store={store}>{children}</Provider>
+  );
+  return { store, wrapper: Wrapper };
 }

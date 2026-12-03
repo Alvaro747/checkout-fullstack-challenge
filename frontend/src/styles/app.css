@@ -1535,3 +1535,37 @@ a {
   color: var(--muted);
   font-size: var(--fs-sm);
 }
+
+/* ───────── Idioma y regreso automático ───────── */
+.app-header__end {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.lang-toggle {
+  min-width: var(--touch);
+  min-height: 32px;
+  padding: 0 var(--s-2);
+  border: 1.5px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.lang-toggle:hover {
+  border-color: var(--ink);
+}
+
+.result__auto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}

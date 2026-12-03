@@ -1,3 +1,4 @@
+import { es } from '../i18n/messages';
 import {
   detectBrand,
   digitsOnly,
@@ -87,7 +88,7 @@ describe('validateCard', () => {
 
   it('uses the current date by default', () => {
     expect(validateCard({ ...valid, expiry: '01/99' })).toEqual({
-      expiry: 'Revisa el año de vencimiento.',
+      expiry: 'validation.expiryYear',
     });
   });
 
@@ -119,7 +120,9 @@ describe('validateCard', () => {
     [{ installments: 0 }, 'installments', 'Elige entre 1 y 36 cuotas.'],
     [{ installments: 37 }, 'installments', 'Elige entre 1 y 36 cuotas.'],
   ])('%j → %s', (change, field, message) => {
-    expect(validateCard({ ...valid, ...change }, NOW)[field]).toBe(message);
+    expect(es[validateCard({ ...valid, ...change }, NOW)[field]!]).toBe(
+      message,
+    );
   });
 
   it('accepts a card that expires this month', () => {

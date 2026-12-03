@@ -1,8 +1,8 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render as baseRender, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef } from 'react';
 import { MemoryRouter } from 'react-router';
-import { AppHeader } from './AppHeader';
+import { AppHeader, LanguageToggle } from './AppHeader';
 import { Banner } from './Banner';
 import { Button } from './Button';
 import { CardBrandLogo } from './CardBrandLogo';
@@ -11,6 +11,11 @@ import { StockChip } from './StockChip';
 import { TextField } from './TextField';
 import { Toast } from './Toast';
 import { useFocusTrap } from './useFocusTrap';
+import { withStore } from '../../test/render';
+
+/** Los componentes traducen con useT(): necesitan el store (en español). */
+const render = (ui: Parameters<typeof baseRender>[0]) =>
+  baseRender(ui, { wrapper: withStore().wrapper });
 
 describe('Button', () => {
   it('is disabled and announces when it is loading', () => {
@@ -178,6 +183,36 @@ describe('AppHeader', () => {
       screen.getByRole('link', { name: '‹ Catálogo' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Paso 4')).toBeInTheDocument();
+  });
+});
+
+describe('LanguageToggle', () => {
+  it('switches the interface language and remembers it', async () => {
+    const { store, wrapper } = withStore('es');
+    baseRender(
+      <MemoryRouter>
+        <AppHeader />
+      </MemoryRouter>,
+      { wrapper },
+    );
+    expect(screen.getByText('Pago seguro')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Cambiar idioma a inglés' }),
+    );
+    expect(store.getState().ui.language).toBe('en');
+    expect(screen.getByText('Secure payment')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Switch language to Spanish' }),
+    ).toHaveTextContent('ES');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Switch language to Spanish' }),
+    );
+    expect(store.getState().ui.language).toBe('es');
+  });
+
+  it('renders on its own', () => {
+    render(<LanguageToggle />);
+    expect(screen.getByRole('button')).toHaveTextContent('EN');
   });
 });
 

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useT } from '../i18n';
 import { stepChanged, submitCard } from '../store/checkoutSlice';
 import { useAppDispatch, useAppSelector } from '../store';
 import {
@@ -25,10 +26,11 @@ const EMPTY: CardFormValues = {
 
 /**
  * Paso 1 del modal. Los datos de la tarjeta viven solo en el estado local de este componente:
- * nunca entran a Redux ni a localStorage. Al continuar se tokenizan con la pasarela.
+ * nunca entran a Redux ni al almacenamiento del navegador. Al continuar se tokenizan con la pasarela.
  */
 export function CardForm() {
   const dispatch = useAppDispatch();
+  const { t } = useT();
   const { busy, cardError, notice, card, cardToken } = useAppSelector(
     (state) => state.checkout,
   );
@@ -41,8 +43,10 @@ export function CardForm() {
   const brand = detectBrand(form.number);
   const errors = validateCard(form);
   const valid = Object.keys(errors).length === 0;
-  const show = (field: keyof CardFormValues) =>
-    touched[field] ? errors[field] : undefined;
+  const show = (field: keyof CardFormValues) => {
+    const error = touched[field] ? errors[field] : undefined;
+    return error && t(error);
+  };
 
   const update = (field: keyof CardFormValues, value: string | number) =>
     setForm((current) => ({ ...current, [field]: value }));
@@ -69,24 +73,21 @@ export function CardForm() {
           <CardBrandLogo brand={card.brand} />
           <span>
             <strong className="mono">
-              {card.brand ?? 'Tarjeta'} •••• {card.lastFour}
+              {card.brand ?? t('card.generic')} •••• {card.lastFour}
             </strong>
-            <small>
-              Validada · {card.installments}{' '}
-              {card.installments === 1 ? 'cuota' : 'cuotas'}
-            </small>
+            <small>{t('card.validated', { count: card.installments })}</small>
           </span>
           <button
             type="button"
             className="link-btn"
             onClick={() => setChanging(true)}
           >
-            Cambiar
+            {t('card.change')}
           </button>
         </div>
         <div className="sheet__actions">
           <Button block onClick={() => dispatch(stepChanged('DELIVERY'))}>
-            Continuar
+            {t('common.continue')}
           </Button>
         </div>
       </div>
@@ -94,11 +95,14 @@ export function CardForm() {
   }
 
   const digits = form.number.replace(/\D/g, '');
-  const preview = formatCardNumber(digits.padEnd(16, '•'));
+  // Lo escrito + relleno con puntos, en grupos de 4: «4242 •••• •••• ••••».
+  const preview = digits
+    .padEnd(Math.max(16, digits.length), '•')
+    .replace(/(.{4})(?=.)/g, '$1 ');
 
   return (
     <form className="sheet__form" onSubmit={onSubmit} noValidate>
-      {notice && <Banner tone="info">{notice}</Banner>}
+      {notice && <Banner tone="info">{t(notice)}</Banner>}
 
       <div
         className={`card-preview${brand ? ` card-preview--${brand.toLowerCase()}` : ''}`}
@@ -111,18 +115,20 @@ export function CardForm() {
         <span className="card-preview__number mono">{preview}</span>
         <span className="card-preview__row">
           <span>
-            <small>Titular</small>
-            {form.holder.trim() || 'Nombre Apellido'}
+            <small>{t('card.holderPreview')}</small>
+            {form.holder.trim() || t('card.holderPlaceholder')}
           </span>
           <span>
-            <small>Vence</small>
-            <span className="mono">{form.expiry || 'MM/AA'}</span>
+            <small>{t('card.expiry')}</small>
+            <span className="mono">
+              {form.expiry || t('card.expiryPlaceholder')}
+            </span>
           </span>
         </span>
       </div>
 
       <TextField
-        label="Número de tarjeta"
+        label={t('card.number')}
         name="cc-number"
         autoComplete="cc-number"
         inputMode="numeric"
@@ -134,17 +140,17 @@ export function CardForm() {
           update('number', formatCardNumber(event.target.value))
         }
         onBlur={blur('number')}
-        error={cardError ?? show('number')}
+        error={cardError ? t(cardError) : show('number')}
         end={<CardBrandLogo brand={brand} size="sm" />}
       />
 
       <div className="grid-3">
         <TextField
-          label="Vence"
+          label={t('card.expiry')}
           name="cc-exp"
           autoComplete="cc-exp"
           inputMode="numeric"
-          placeholder="MM/AA"
+          placeholder={t('card.expiryPlaceholder')}
           mono
           value={form.expiry}
           maxLength={5}
@@ -155,7 +161,7 @@ export function CardForm() {
           error={show('expiry')}
         />
         <TextField
-          label="CVC"
+          label={t('card.cvc')}
           name="cc-csc"
           autoComplete="cc-csc"
           inputMode="numeric"
@@ -171,7 +177,7 @@ export function CardForm() {
         />
         <div className="field">
           <label className="field__label" htmlFor="installments">
-            Cuotas
+            {t('card.installments')}
           </label>
           <div className="field__control">
             <select
@@ -193,7 +199,7 @@ export function CardForm() {
       </div>
 
       <TextField
-        label="Nombre como aparece en la tarjeta"
+        label={t('card.holder')}
         name="cc-name"
         autoComplete="cc-name"
         autoCapitalize="words"
@@ -206,13 +212,15 @@ export function CardForm() {
       />
 
       <p className="sheet__hint">
-        Prueba con <span className="mono">4242 4242 4242 4242</span> (aprobada)
-        o <span className="mono">4111 1111 1111 1111</span> (rechazada).
+        {t('card.testHint', {
+          approved: '4242 4242 4242 4242',
+          declined: '4111 1111 1111 1111',
+        })}
       </p>
 
       <div className="sheet__actions">
         <Button type="submit" block disabled={!valid} loading={busy}>
-          {busy ? 'Validando tarjeta…' : 'Continuar'}
+          {busy ? t('card.validating') : t('common.continue')}
         </Button>
       </div>
     </form>

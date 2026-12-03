@@ -1,5 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { errorDismissed, payOrder, stepChanged } from '../store/checkoutSlice';
+import { useT } from '../i18n';
+import { errorMessage } from '../i18n/errors';
 import { useAppDispatch, useAppSelector } from '../store';
 import { placeLabel } from '../utils/delivery';
 import { formatCOP, orderTotals } from '../utils/money';
@@ -15,6 +17,7 @@ import { useFocusTrap } from './ui/useFocusTrap';
  */
 export function SummaryBackdrop({ product }: { product: Product }) {
   const dispatch = useAppDispatch();
+  const { t } = useT();
   const { quantity, card, delivery, config, busy, error } = useAppSelector(
     (s) => s.checkout,
   );
@@ -24,7 +27,6 @@ export function SummaryBackdrop({ product }: { product: Product }) {
 
   if (!config || !card) return null;
   const totals = orderTotals(product.priceInCents, quantity, config.fees);
-  const retryAfter = error?.retryAfterSeconds;
 
   return (
     <div
@@ -43,10 +45,10 @@ export function SummaryBackdrop({ product }: { product: Product }) {
             onClick={edit}
             disabled={busy}
           >
-            ‹ Editar datos
+            {t('summary.edit')}
           </button>
           <h2 id="summary-title" className="backdrop__title">
-            Resumen
+            {t('summary.title')}
           </h2>
         </div>
         <ul className="context">
@@ -60,7 +62,7 @@ export function SummaryBackdrop({ product }: { product: Product }) {
             />
             <span>
               <strong>{product.name}</strong>
-              <small>Cantidad: {quantity}</small>
+              <small>{t('summary.quantity', { count: quantity })}</small>
             </span>
           </li>
           <li className="context__row">
@@ -69,11 +71,10 @@ export function SummaryBackdrop({ product }: { product: Product }) {
             </span>
             <span>
               <strong className="mono">
-                {card.brand ?? 'Tarjeta'} •••• {card.lastFour}
+                {card.brand ?? t('card.generic')} •••• {card.lastFour}
               </strong>
               <small>
-                {card.installments}{' '}
-                {card.installments === 1 ? 'cuota' : 'cuotas'}
+                {t('card.installmentsCount', { count: card.installments })}
               </small>
             </span>
           </li>
@@ -89,24 +90,24 @@ export function SummaryBackdrop({ product }: { product: Product }) {
         </ul>
       </section>
 
-      <section className="backdrop__front" aria-label="Tu pedido">
-        <h3 className="receipt__title">Tu pedido</h3>
+      <section className="backdrop__front" aria-label={t('summary.order')}>
+        <h3 className="receipt__title">{t('summary.order')}</h3>
         <dl className="receipt">
           <div className="receipt__row">
-            <dt>Producto × {quantity}</dt>
+            <dt>{t('summary.product', { count: quantity })}</dt>
             <dd className="mono">{formatCOP(totals.productAmountInCents)}</dd>
           </div>
           <div className="receipt__row">
-            <dt>Tarifa base</dt>
+            <dt>{t('summary.baseFee')}</dt>
             <dd className="mono">{formatCOP(totals.baseFeeInCents)}</dd>
           </div>
           <div className="receipt__row">
-            <dt>Envío</dt>
+            <dt>{t('summary.deliveryFee')}</dt>
             <dd className="mono">{formatCOP(totals.deliveryFeeInCents)}</dd>
           </div>
           <div className="receipt__row receipt__row--total">
             <dt>
-              Total <small>{config.currency}</small>
+              {t('summary.total')} <small>{config.currency}</small>
             </dt>
             <dd className="mono">{formatCOP(totals.totalAmountInCents)}</dd>
           </div>
@@ -119,20 +120,21 @@ export function SummaryBackdrop({ product }: { product: Product }) {
               error.code === 'TOO_MANY_REQUESTS'
                 ? undefined
                 : {
-                    label: 'Reintentar',
+                    label: t('common.retry'),
                     onClick: () => void dispatch(payOrder()),
                   }
             }
           >
-            {error.message}
-            {retryAfter ? ` Intenta de nuevo en ${retryAfter} s.` : ''}
+            {errorMessage(t, error)}
           </Banner>
         )}
 
         <Button block loading={busy} onClick={() => void dispatch(payOrder())}>
           {busy
-            ? 'Enviando pago…'
-            : `Pagar ${formatCOP(totals.totalAmountInCents)}`}
+            ? t('summary.sending')
+            : t('summary.pay', {
+                amount: formatCOP(totals.totalAmountInCents),
+              })}
         </Button>
         <p className="receipt__note">
           <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
@@ -141,7 +143,7 @@ export function SummaryBackdrop({ product }: { product: Product }) {
               fill="currentColor"
             />
           </svg>
-          Tus datos de tarjeta no pasan por nuestros servidores
+          {t('summary.safe')}
         </p>
       </section>
     </div>

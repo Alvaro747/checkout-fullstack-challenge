@@ -13,6 +13,8 @@ interface ComboboxProps {
   placeholder?: string;
   name?: string;
   autoComplete?: string;
+  /** Texto cuando nada coincide con lo escrito (viene traducido de afuera). */
+  noResults?: (query: string) => string;
 }
 
 /**
@@ -32,6 +34,7 @@ export function Combobox({
   placeholder,
   name,
   autoComplete = 'off',
+  noResults = (query) => `«${query}»: 0`,
 }: ComboboxProps) {
   const id = useId();
   const listId = `${id}-list`;
@@ -149,7 +152,7 @@ export function Combobox({
       >
         {expanded && results.length === 0 && (
           <li className="combobox__empty" role="presentation">
-            Sin resultados para «{query}»
+            {noResults(query ?? '')}
           </li>
         )}
         {expanded &&

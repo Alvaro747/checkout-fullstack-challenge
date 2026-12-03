@@ -1,3 +1,4 @@
+import type { MessageKey } from '../i18n/messages';
 import type { Department } from '../types';
 
 /**
@@ -16,7 +17,8 @@ export interface DeliveryForm {
   acceptPersonalData: boolean;
 }
 
-export type DeliveryErrors = Partial<Record<keyof DeliveryForm, string>>;
+/** Cada error es una clave de texto (i18n). */
+export type DeliveryErrors = Partial<Record<keyof DeliveryForm, MessageKey>>;
 
 export const EMPTY_DELIVERY: DeliveryForm = {
   fullName: '',
@@ -42,11 +44,11 @@ function text(
   min: number,
   max: number,
   pattern: RegExp | null,
-  messages: { empty: string; pattern?: string },
-): string | undefined {
+  messages: { empty: MessageKey; pattern?: MessageKey },
+): MessageKey | undefined {
   const clean = normalizeSpaces(value);
   if (clean.length < min) return messages.empty;
-  if (clean.length > max) return `Máximo ${max} caracteres.`;
+  if (clean.length > max) return 'validation.tooLong';
   if (pattern && !pattern.test(clean)) return messages.pattern;
   return undefined;
 }
@@ -94,32 +96,30 @@ export function validateDelivery(
   const email = form.email.trim().toLowerCase();
   const errors: DeliveryErrors = {
     fullName: text(form.fullName, 3, 80, PERSON_NAME, {
-      empty: 'Escribe el nombre de quien recibe.',
-      pattern: 'Usa solo letras y espacios.',
+      empty: 'validation.fullNameRequired',
+      pattern: 'validation.lettersOnly',
     }),
     email: !email
-      ? 'Escribe tu email.'
+      ? 'validation.emailRequired'
       : EMAIL.test(email) && email.length <= 254
         ? undefined
-        : 'Revisa el email, por ejemplo ana@correo.co.',
+        : 'validation.email',
     phoneNumber: /^3\d{9}$/.test(phoneDigits(form.phoneNumber))
       ? undefined
-      : 'Celular de 10 dígitos que empiece por 3.',
+      : 'validation.phone',
     addressLine: text(form.addressLine, 5, 120, null, {
-      empty: 'Escribe la dirección completa.',
+      empty: 'validation.addressRequired',
     }),
-    region: regionValid ? undefined : 'Elige el departamento de la lista.',
+    region: regionValid ? undefined : 'validation.region',
     city: !regionValid
-      ? 'Primero elige el departamento.'
+      ? 'validation.regionFirst'
       : citiesOf(departments, form.region).includes(form.city)
         ? undefined
-        : 'Elige la ciudad de la lista.',
-    acceptTerms: form.acceptTerms
-      ? undefined
-      : 'Debes aceptar el reglamento para pagar.',
+        : 'validation.city',
+    acceptTerms: form.acceptTerms ? undefined : 'validation.acceptTerms',
     acceptPersonalData: form.acceptPersonalData
       ? undefined
-      : 'Debes autorizar el tratamiento de datos para pagar.',
+      : 'validation.acceptData',
   };
   return Object.fromEntries(
     Object.entries(errors).filter(([, message]) => message !== undefined),
