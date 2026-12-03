@@ -1,195 +1,44 @@
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import type { AppError } from '../types';
+import type { DeliveryForm } from '../utils/delivery';
+import { checkoutReset, transactionCreated } from './checkoutActions';
+import { initialCheckoutState, type CheckoutState } from './checkoutState';
 import {
-  createAsyncThunk,
-  createSlice,
-  type PayloadAction,
-} from '@reduxjs/toolkit';
-import { api, ApiError, toAppError } from '../services/api';
-import { tokenizeCard } from '../services/cardTokenizer';
-import {
-  detectBrand,
-  lastFour,
-  type CardBrand,
-  type CardForm,
-} from '../utils/card';
-import {
-  EMPTY_DELIVERY,
-  toTransactionBody,
-  type DeliveryForm,
-} from '../utils/delivery';
-import type { AppError, CheckoutConfig, Transaction } from '../types';
-import type { MessageKey } from '../i18n/messages';
-import { refreshStock } from './productsSlice';
+  loadConfig,
+  openCheckout,
+  payOrder,
+  pollTransaction,
+  submitCard,
+} from './checkoutThunks';
 
-/** PRODUCT → CARD → DELIVERY → SUMMARY → RESULT → PRODUCT */
-export type CheckoutStep =
-  'PRODUCT' | 'CARD' | 'DELIVERY' | 'SUMMARY' | 'RESULT';
-
-export interface CardSummary {
-  brand: CardBrand | null;
-  lastFour: string;
-  installments: number;
-}
-
-export interface CheckoutState {
-  step: CheckoutStep;
-  productId: string | null;
-  quantity: number;
-  delivery: DeliveryForm;
-  card: CardSummary | null;
-  /** Solo en memoria: nunca se persiste (ver store/persistence.ts). */
-  cardToken: string | null;
-  /** Solo en memoria: los tokens de aceptación se piden de nuevo en cada sesión. */
-  config: CheckoutConfig | null;
-  transaction: Transaction | null;
-  busy: boolean;
-  error: AppError | null;
-  /** Claves de texto (i18n): la interfaz las traduce al idioma actual. */
-  cardError: MessageKey | null;
-  notice: MessageKey | null;
-  pollTimedOut: boolean;
-  /** Compra aprobada recién cerrada: la página de producto muestra el aviso con el stock nuevo. */
-  confirmation: { productId: string; reference: string } | null;
-}
-
-export const initialCheckoutState: CheckoutState = {
-  step: 'PRODUCT',
-  productId: null,
-  quantity: 1,
-  delivery: EMPTY_DELIVERY,
-  card: null,
-  cardToken: null,
-  config: null,
-  transaction: null,
-  busy: false,
-  error: null,
-  cardError: null,
-  notice: null,
-  pollTimedOut: false,
-  confirmation: null,
-};
-
-type ThunkApi = { state: { checkout: CheckoutState }; rejectValue: AppError };
-
-export const openCheckout = createAsyncThunk<
-  CheckoutConfig,
-  { productId: string; quantity: number },
-  ThunkApi
->('checkout/open', async (_, { rejectWithValue }) => {
-  try {
-    return await api.getCheckoutConfig();
-  } catch (error) {
-    return rejectWithValue(toAppError(error));
+/** Cómo se recupera la interfaz de cada error al pagar. */
+function applyPaymentError(state: CheckoutState, error: AppError): void {
+  switch (error.code) {
+    case 'OUT_OF_STOCK': {
+      // Vuelve al producto con la cantidad ajustada a lo que queda.
+      const available = Number(error.details?.available ?? 0);
+      state.quantity = Math.max(1, Math.min(state.quantity, available));
+      state.transaction = null;
+      state.step = 'PRODUCT';
+      state.error = error;
+      return;
+    }
+    case 'PAYMENT_DATA_REJECTED':
+      // La transacción quedó en ERROR: se pide otra tarjeta y se creará una nueva.
+      state.transaction = null;
+      state.card = null;
+      state.cardToken = null;
+      state.step = 'CARD';
+      state.cardError = 'error.PAYMENT_DATA_REJECTED';
+      return;
+    case 'TRANSACTION_NOT_FOUND':
+      state.transaction = null;
+      state.error = error;
+      return;
+    default:
+      state.error = error;
   }
-});
-
-/** Al recargar con el modal abierto: vuelve a pedir la configuración (no se persiste). */
-export const loadConfig = createAsyncThunk<CheckoutConfig, void, ThunkApi>(
-  'checkout/loadConfig',
-  async (_, { rejectWithValue }) => {
-    try {
-      return await api.getCheckoutConfig();
-    } catch (error) {
-      return rejectWithValue(toAppError(error));
-    }
-  },
-);
-
-export const submitCard = createAsyncThunk<
-  { token: string; card: CardSummary },
-  CardForm,
-  ThunkApi
->('checkout/submitCard', async (form, { getState, rejectWithValue }) => {
-  const { config } = getState().checkout;
-  try {
-    if (!config)
-      throw new ApiError('PAYMENT_GATEWAY_UNAVAILABLE', 'Sin configuración');
-    const result = await tokenizeCard(
-      { url: config.cardTokenizationUrl, publicKey: config.publicKey },
-      form,
-    );
-    return {
-      token: result.token,
-      card: {
-        brand: result.brand ?? detectBrand(form.number),
-        lastFour: result.lastFour || lastFour(form.number),
-        installments: form.installments,
-      },
-    };
-  } catch (error) {
-    return rejectWithValue(toAppError(error));
-  }
-});
-
-/**
- * Crea la transacción (o reutiliza la que quedó creada sin cobrar) y envía el pago.
- * Si el cobro ya se había enviado (doble clic, recarga), no cobra de nuevo: trae el estado.
- * Los tokens de aceptación son de un solo uso: se piden nuevos en cada intento de pago.
- */
-export const payOrder = createAsyncThunk<Transaction, void, ThunkApi>(
-  'checkout/pay',
-  async (_, { getState, dispatch, rejectWithValue }) => {
-    const { checkout } = getState();
-    const { productId, quantity, delivery, cardToken, config, card } = checkout;
-    try {
-      if (!productId || !cardToken || !config || !card) {
-        throw new ApiError('INTERNAL_ERROR', 'Faltan datos del pago');
-      }
-      let transaction = checkout.transaction;
-      if (transaction?.paymentStarted)
-        return await api.getTransaction(transaction.id);
-      const { acceptance } = await api.getCheckoutConfig();
-      if (!transaction || transaction.status !== 'PENDING') {
-        transaction = await api.createTransaction(
-          toTransactionBody(productId, quantity, delivery),
-        );
-        dispatch(transactionCreated(transaction));
-      }
-      try {
-        return await api.payTransaction(transaction.id, {
-          cardToken,
-          installments: card.installments,
-          acceptanceToken: acceptance.acceptanceToken,
-          personalAuthToken: acceptance.personalAuthToken,
-        });
-      } catch (error) {
-        const alreadySent =
-          error instanceof ApiError &&
-          (error.code === 'PAYMENT_IN_PROGRESS' ||
-            error.code === 'TRANSACTION_NOT_PENDING');
-        if (alreadySent) return await api.getTransaction(transaction.id);
-        throw error;
-      }
-    } catch (error) {
-      const appError = toAppError(error);
-      if (appError.code === 'OUT_OF_STOCK' && productId)
-        void dispatch(refreshStock(productId));
-      return rejectWithValue(appError);
-    }
-  },
-);
-
-export const pollTransaction = createAsyncThunk<Transaction, void, ThunkApi>(
-  'checkout/poll',
-  async (_, { getState, rejectWithValue }) => {
-    const id = getState().checkout.transaction?.id;
-    try {
-      if (!id) throw new ApiError('TRANSACTION_NOT_FOUND', 'Sin transacción');
-      return await api.getTransaction(id);
-    } catch (error) {
-      return rejectWithValue(toAppError(error));
-    }
-  },
-);
-
-/** «Volver al producto»: limpia el checkout y recarga el stock real desde la API. */
-export const finishCheckout = createAsyncThunk<void, void, ThunkApi>(
-  'checkout/finish',
-  async (_, { getState, dispatch }) => {
-    const { productId } = getState().checkout;
-    dispatch(checkoutReset());
-    if (productId) await dispatch(refreshStock(productId));
-  },
-);
+}
 
 const checkoutSlice = createSlice({
   name: 'checkout',
@@ -234,9 +83,6 @@ const checkoutSlice = createSlice({
       state.cardError = null;
       state.notice = null;
     },
-    transactionCreated(state, { payload }: PayloadAction<Transaction>) {
-      state.transaction = payload;
-    },
     /** Pago rechazado o con error: crea una transacción nueva y conserva la entrega. */
     retryWithAnotherCard(state) {
       state.transaction = null;
@@ -258,23 +104,27 @@ const checkoutSlice = createSlice({
     confirmationDismissed(state) {
       state.confirmation = null;
     },
-    checkoutReset(state) {
-      const transaction = state.transaction;
-      Object.assign(state, initialCheckoutState);
-      if (transaction?.status === 'APPROVED') {
-        state.confirmation = {
-          productId: transaction.productId,
-          reference: transaction.reference,
-        };
-      }
-    },
   },
   extraReducers: (builder) => {
     builder
+      .addCase(transactionCreated, (state, { payload }) => {
+        state.transaction = payload;
+      })
+      .addCase(checkoutReset, (state) => {
+        const { transaction } = state;
+        Object.assign(state, initialCheckoutState);
+        if (transaction?.status === 'APPROVED') {
+          state.confirmation = {
+            productId: transaction.productId,
+            reference: transaction.reference,
+          };
+        }
+      })
       .addCase(openCheckout.pending, (state, { meta }) => {
         const { productId, quantity } = meta.arg;
-        if (state.productId !== productId || state.quantity !== quantity)
+        if (state.productId !== productId || state.quantity !== quantity) {
           state.transaction = null;
+        }
         state.productId = productId;
         state.quantity = quantity;
         state.busy = true;
@@ -311,9 +161,11 @@ const checkoutSlice = createSlice({
       })
       .addCase(submitCard.rejected, (state, { payload }) => {
         state.busy = false;
-        if (payload?.code === 'CARD_TOKENIZATION_FAILED')
+        if (payload?.code === 'CARD_TOKENIZATION_FAILED') {
           state.cardError = 'error.CARD_TOKENIZATION_FAILED';
-        else state.error = payload ?? null;
+        } else {
+          state.error = payload ?? null;
+        }
       })
       .addCase(payOrder.pending, (state) => {
         state.busy = true;
@@ -327,38 +179,16 @@ const checkoutSlice = createSlice({
       })
       .addCase(payOrder.rejected, (state, { payload }) => {
         state.busy = false;
-        const error = payload ?? null;
-        switch (error?.code) {
-          case 'OUT_OF_STOCK': {
-            const available = Number(error.details?.available ?? 0);
-            state.quantity = Math.max(1, Math.min(state.quantity, available));
-            state.transaction = null;
-            state.step = 'PRODUCT';
-            state.error = error;
-            break;
-          }
-          case 'PAYMENT_DATA_REJECTED':
-            state.transaction = null;
-            state.card = null;
-            state.cardToken = null;
-            state.step = 'CARD';
-            state.cardError = 'error.PAYMENT_DATA_REJECTED';
-            break;
-          case 'TRANSACTION_NOT_FOUND':
-            state.transaction = null;
-            state.error = error;
-            break;
-          default:
-            state.error = error;
-        }
+        if (payload) applyPaymentError(state, payload);
       })
       .addCase(pollTransaction.fulfilled, (state, { payload }) => {
         state.transaction = payload;
       })
       .addCase(pollTransaction.rejected, (state, { payload }) => {
         // Un transactionId viejo (p. ej. de otra base): se limpia sin mostrar error.
-        if (payload?.code === 'TRANSACTION_NOT_FOUND')
+        if (payload?.code === 'TRANSACTION_NOT_FOUND') {
           Object.assign(state, initialCheckoutState);
+        }
       });
   },
 });
@@ -369,13 +199,11 @@ export const {
   deliverySubmitted,
   stepChanged,
   checkoutClosed,
-  transactionCreated,
   retryWithAnotherCard,
   pollTimedOut,
   errorDismissed,
   noticeDismissed,
   confirmationDismissed,
-  checkoutReset,
 } = checkoutSlice.actions;
 
 export default checkoutSlice.reducer;

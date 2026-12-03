@@ -1,33 +1,24 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { api, toAppError } from '../services/api';
+import { createSlice } from '@reduxjs/toolkit';
+import { api } from '../services/api';
 import type { AppError, Department } from '../types';
+import { createAppThunk } from './appThunk';
 
-export interface LocationsState {
+interface LocationsState {
   departments: Department[];
   status: 'idle' | 'loading' | 'succeeded' | 'failed';
   error: AppError | null;
 }
 
-export const initialLocationsState: LocationsState = {
+const initialState: LocationsState = {
   departments: [],
   status: 'idle',
   error: null,
 };
 
 /** Departamentos y municipios para la entrega. Se piden una vez por sesión. */
-export const fetchLocations = createAsyncThunk<
-  Department[],
-  void,
-  { state: { locations: LocationsState }; rejectValue: AppError }
->(
+export const fetchLocations = createAppThunk<Department[]>(
   'locations/fetch',
-  async (_, { rejectWithValue }) => {
-    try {
-      return await api.getLocations();
-    } catch (error) {
-      return rejectWithValue(toAppError(error));
-    }
-  },
+  () => api.getLocations(),
   {
     condition: (_, { getState }) => {
       const { status } = getState().locations;
@@ -38,7 +29,7 @@ export const fetchLocations = createAsyncThunk<
 
 const locationsSlice = createSlice({
   name: 'locations',
-  initialState: initialLocationsState,
+  initialState,
   reducers: {},
   extraReducers: (builder) => {
     builder

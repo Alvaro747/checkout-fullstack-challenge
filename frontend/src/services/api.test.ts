@@ -1,5 +1,6 @@
 import { jsonResponse, product, transaction } from '../test/fixtures';
-import { api, ApiError, API_BASE, toAppError } from './api';
+import { api, API_BASE } from './api';
+import { ApiError, toAppError } from './apiError';
 
 const fetchMock = jest.fn();
 beforeEach(() => {
@@ -78,7 +79,6 @@ describe('api', () => {
         {
           error: {
             code: 'OUT_OF_STOCK',
-            message: 'Solo quedan 2',
             details: { available: 2 },
           },
         },
@@ -91,7 +91,6 @@ describe('api', () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({
       code: 'OUT_OF_STOCK',
-      message: 'Solo quedan 2',
       status: 409,
       details: { available: 2 },
       retryAfterSeconds: 30,
@@ -121,7 +120,6 @@ describe('toAppError', () => {
       toAppError(new ApiError('PAYMENT_GATEWAY_UNAVAILABLE', 'raw')),
     ).toEqual({
       code: 'PAYMENT_GATEWAY_UNAVAILABLE',
-      message: 'No pudimos conectar con el sistema de pagos.',
     });
     expect(
       toAppError(
@@ -129,7 +127,6 @@ describe('toAppError', () => {
       ),
     ).toEqual({
       code: 'OUT_OF_STOCK',
-      message: 'Solo quedan 2',
       details: { available: 2 },
       retryAfterSeconds: 5,
     });
@@ -138,7 +135,6 @@ describe('toAppError', () => {
   it('hides unexpected errors behind a generic message', () => {
     expect(toAppError(new Error('boom'))).toEqual({
       code: 'INTERNAL_ERROR',
-      message: 'Algo salió mal. Intenta de nuevo.',
     });
   });
 });

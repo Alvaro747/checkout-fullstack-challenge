@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT, type MessageKey } from '../i18n';
-import {
-  finishCheckout,
-  pollTimedOut,
-  pollTransaction,
-  retryWithAnotherCard,
-} from '../store/checkoutSlice';
+import { finishCheckout, pollTransaction } from '../store/checkoutThunks';
+import { pollTimedOut, retryWithAnotherCard } from '../store/checkoutSlice';
 import { useAppDispatch, useAppSelector } from '../store';
 import { formatCOP } from '../utils/money';
 import { nextPollDelay, POLLING_TIMEOUT_MS } from '../utils/polling';

@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { api, ApiError } from '../services/api';
+import { api } from '../services/api';
+import { ApiError } from '../services/apiError';
 import * as tokenizer from '../services/cardTokenizer';
 import {
   config,
@@ -155,7 +156,7 @@ describe('CardDeliveryModal · tarjeta', () => {
       checkout: {
         step: 'CARD',
         config,
-        error: { code: 'NETWORK_ERROR', message: 'Sin conexión.' },
+        error: { code: 'NETWORK_ERROR' },
       },
     });
     expect(screen.getByRole('alert')).toHaveTextContent('Sin conexión.');
@@ -401,7 +402,7 @@ describe('SummaryBackdrop', () => {
         checkout: {
           ...summary,
           transaction: transaction(),
-          error: { code: 'NETWORK_ERROR', message: 'Sin conexión.' },
+          error: { code: 'NETWORK_ERROR' },
         },
       },
     );
@@ -417,7 +418,6 @@ describe('SummaryBackdrop', () => {
         card: { ...savedCard, brand: null, installments: 2 },
         error: {
           code: 'TOO_MANY_REQUESTS',
-          message: 'Demasiados intentos.',
           retryAfterSeconds: 30,
         },
       },

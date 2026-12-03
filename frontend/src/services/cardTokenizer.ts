@@ -4,7 +4,7 @@ import {
   type CardBrand,
   type CardForm,
 } from '../utils/card';
-import { ApiError, FRIENDLY_MESSAGES } from './api';
+import { ApiError } from './apiError';
 
 export interface CardToken {
   token: string;
@@ -16,9 +16,6 @@ interface TokenResponse {
   data?: { id?: string; brand?: string; last_four?: string };
   error?: { type?: string; messages?: Record<string, string[] | string> };
 }
-
-const REJECTED =
-  'La pasarela no aceptó esta tarjeta. Revisa los datos o usa otra tarjeta.';
 
 /**
  * Envía la tarjeta directo del navegador a la pasarela, con la llave pública, y devuelve un token.
@@ -46,7 +43,7 @@ export async function tokenizeCard(
       }),
     });
   } catch {
-    throw new ApiError('NETWORK_ERROR', FRIENDLY_MESSAGES.NETWORK_ERROR!);
+    throw new ApiError('NETWORK_ERROR');
   }
 
   const body = (await response
@@ -64,8 +61,9 @@ export async function tokenizeCard(
   if (response.status >= 500 || response.status === 0) {
     throw new ApiError(
       'PAYMENT_GATEWAY_UNAVAILABLE',
-      FRIENDLY_MESSAGES.PAYMENT_GATEWAY_UNAVAILABLE!,
+      undefined,
+      response.status,
     );
   }
-  throw new ApiError('CARD_TOKENIZATION_FAILED', REJECTED, response.status);
+  throw new ApiError('CARD_TOKENIZATION_FAILED', undefined, response.status);
 }

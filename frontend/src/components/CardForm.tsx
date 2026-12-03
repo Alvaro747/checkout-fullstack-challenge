@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useT } from '../i18n';
-import { stepChanged, submitCard } from '../store/checkoutSlice';
+import { stepChanged } from '../store/checkoutSlice';
+import { submitCard } from '../store/checkoutThunks';
 import { useAppDispatch, useAppSelector } from '../store';
 import {
   detectBrand,

@@ -103,7 +103,6 @@ export type ErrorCode =
 /** Error serializable que viaja por Redux. */
 export interface AppError {
   code: ErrorCode;
-  message: string;
   details?: Record<string, unknown>;
   retryAfterSeconds?: number;
 }

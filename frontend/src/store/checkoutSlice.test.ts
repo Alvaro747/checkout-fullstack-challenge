@@ -1,28 +1,30 @@
-import { api, ApiError } from '../services/api';
+import { api } from '../services/api';
+import { ApiError } from '../services/apiError';
 import * as tokenizer from '../services/cardTokenizer';
 import { config, delivery, product, transaction } from '../test/fixtures';
 import { createStore } from '.';
 import {
   checkoutClosed,
-  checkoutReset,
   confirmationDismissed,
   deliveryChanged,
   deliverySubmitted,
   errorDismissed,
-  finishCheckout,
-  initialCheckoutState,
-  loadConfig,
   noticeDismissed,
-  openCheckout,
-  payOrder,
   pollTimedOut,
-  pollTransaction,
   quantityChanged,
   retryWithAnotherCard,
   stepChanged,
-  submitCard,
-  type CheckoutState,
 } from './checkoutSlice';
+import { checkoutReset } from './checkoutActions';
+import {
+  finishCheckout,
+  loadConfig,
+  openCheckout,
+  payOrder,
+  pollTransaction,
+  submitCard,
+} from './checkoutThunks';
+import { initialCheckoutState, type CheckoutState } from './checkoutState';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -504,7 +506,7 @@ describe('reducers', () => {
   it('simple setters', () => {
     const s = store({
       step: 'CARD',
-      error: { code: 'INTERNAL_ERROR', message: 'x' },
+      error: { code: 'INTERNAL_ERROR' },
       cardError: 'error.CARD_TOKENIZATION_FAILED',
       notice: 'checkout.reenterCard',
       confirmation: { productId: 'p', reference: 'r' },

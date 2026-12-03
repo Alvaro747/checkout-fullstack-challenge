@@ -1,5 +1,6 @@
 import { useCallback, useRef } from 'react';
-import { errorDismissed, payOrder, stepChanged } from '../store/checkoutSlice';
+import { errorDismissed, stepChanged } from '../store/checkoutSlice';
+import { payOrder } from '../store/checkoutThunks';
 import { useT } from '../i18n';
 import { errorMessage } from '../i18n/errors';
 import { useAppDispatch, useAppSelector } from '../store';

@@ -6,7 +6,7 @@ import { createStore } from '../store';
 import {
   initialCheckoutState,
   type CheckoutState,
-} from '../store/checkoutSlice';
+} from '../store/checkoutState';
 
 /** Renderiza con un store real (sin persistencia) y el router en la ruta indicada. */
 export function renderWithStore(

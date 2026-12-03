@@ -5,10 +5,9 @@ import { Link, useParams } from 'react-router';
 import {
   confirmationDismissed,
   errorDismissed,
-  loadConfig,
-  openCheckout,
   quantityChanged,
 } from '../store/checkoutSlice';
+import { loadConfig, openCheckout } from '../store/checkoutThunks';
 import { fetchProduct } from '../store/productsSlice';
 import { useAppDispatch, useAppSelector } from '../store';
 import { formatCOP } from '../utils/money';
