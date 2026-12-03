@@ -665,7 +665,7 @@ pre.code{margin:0;background:var(--surface-2);border-radius:8px;padding:12px;ove
               <div class="a-btn"><svg fill="none" stroke="currentColor" stroke-width="2"><use href="#i-card"/></svg>Pagar con tarjeta de crédito</div>
             </div>
           </div></div>
-          <figcaption><b>5 · Producto actualizado</b><span class="lay">misma pantalla 1b + toast absoluto arriba</span>El stock se recarga desde la API al volver, y el chip se resalta un momento. El checkout se limpia en Redux y en <code>localStorage</code>.</figcaption>
+          <figcaption><b>5 · Producto actualizado</b><span class="lay">misma pantalla 1b + toast absoluto arriba</span>El stock se recarga desde la API al volver, y el chip se resalta un momento. El checkout se limpia en Redux y en <code>sessionStorage</code>.</figcaption>
         </figure>
 
       </div>
@@ -1154,7 +1154,7 @@ WHERE id = :productId AND stock &gt;= :qty;</pre>
         <tbody>
           <tr><td class="mono"><b>VALIDATION_ERROR</b></td><td class="codes">400</td><td class="mono">Todos los POST</td><td>Falta un campo, el formato no es válido (email, teléfono) o la cantidad no es un entero ≥ 1. Lo detecta el DTO.</td><td class="mono">fields[]</td><td>Marca cada campo con su mensaje. En la práctica no debería pasar, porque el front valida antes.</td></tr>
           <tr><td class="mono"><b>PRODUCT_NOT_FOUND</b></td><td class="codes">404</td><td class="mono">GET /products/:id<br>POST /transactions</td><td>El id del producto no existe.</td><td>—</td><td>«Este producto ya no está disponible» y vuelve al catálogo.</td></tr>
-          <tr><td class="mono"><b>TRANSACTION_NOT_FOUND</b></td><td class="codes">404</td><td class="mono">GET /transactions/:id<br>POST …/:id/payment</td><td>El id no existe, por ejemplo un <code>transactionId</code> viejo guardado en <code>localStorage</code>.</td><td>—</td><td>Limpia el checkout guardado y vuelve al catálogo sin mostrar error.</td></tr>
+          <tr><td class="mono"><b>TRANSACTION_NOT_FOUND</b></td><td class="codes">404</td><td class="mono">GET /transactions/:id<br>POST …/:id/payment</td><td>El id no existe, por ejemplo un <code>transactionId</code> viejo guardado en <code>sessionStorage</code>.</td><td>—</td><td>Limpia el checkout guardado y vuelve al catálogo sin mostrar error.</td></tr>
           <tr><td class="mono"><b>CUSTOMER_NOT_FOUND</b><br><b>DELIVERY_NOT_FOUND</b></td><td class="codes">404</td><td class="mono">GET /customers/:id<br>GET /deliveries/:id</td><td>El id no existe.</td><td>—</td><td>No los usa el flujo de compra; existen para la API.</td></tr>
           <tr><td class="mono"><b>OUT_OF_STOCK</b></td><td class="codes">409</td><td class="mono">POST /transactions<br>POST …/:id/payment</td><td>La cantidad pedida supera el stock actual. Se valida al crear la transacción y otra vez antes de cobrar.</td><td class="mono">available, requested</td><td>Recarga el stock, ajusta el selector al máximo y muestra «Solo quedan X». Si es 0: «Se agotó».</td></tr>
           <tr><td class="mono"><b>TRANSACTION_NOT_PENDING</b></td><td class="codes">409</td><td class="mono">POST …/:id/payment</td><td>La transacción ya terminó (APPROVED, DECLINED…) y no se puede volver a pagar.</td><td class="mono">status</td><td>Va directo a la pantalla de resultado con ese estado. Nunca cobra dos veces.</td></tr>
@@ -1413,6 +1413,9 @@ async create(@Body() dto: CreateTransactionDto) {
 │   ├── delivery.ts
 │   ├── money.ts
 │   └── polling.ts
+├── <span class="d">i18n/</span>
+│   ├── messages.ts
+│   └── errors.ts
 ├── <span class="d">styles/</span>
 │   ├── tokens.css
 │   └── app.css
@@ -1431,7 +1434,7 @@ async create(@Body() dto: CreateTransactionDto) {
       <div class="tbl"><table>
         <thead><tr><th>Carpeta / archivo</th><th>Qué va ahí</th><th>Ejemplo concreto</th></tr></thead>
         <tbody>
-          <tr><td class="mono">store/index.ts</td><td>Crea el store y guarda cada cambio del checkout en <code>localStorage</code>.</td><td><code>createAppStore()</code></td></tr>
+          <tr><td class="mono">store/index.ts</td><td>Crea el store y guarda cada cambio del checkout en <code>sessionStorage</code>.</td><td><code>createAppStore()</code></td></tr>
           <tr><td class="mono">store/persistence.ts</td><td>Decide qué se guarda (nada sensible) y cómo se retoma tras recargar.</td><td><code>restore(saved)</code></td></tr>
           <tr><td class="mono">store/productsSlice.ts</td><td>Lista de productos y producto abierto, con su carga.</td><td><code>fetchProducts()</code>, <code>fetchProduct(id)</code></td></tr>
           <tr><td class="mono">store/checkoutSlice.ts</td><td>Todo el checkout: paso, cantidad, cliente, entrega, marca y últimos 4 de la tarjeta, y la transacción.</td><td><code>openCheckout()</code>, <code>submitCard()</code>, <code>payOrder()</code>, <code>pollTransaction()</code></td></tr>
@@ -1447,7 +1450,7 @@ async create(@Body() dto: CreateTransactionDto) {
       </table></div>
 
       <div class="two">
-        <div class="card"><h3>Se guarda en localStorage</h3>
+        <div class="card"><h3>Se guarda en sessionStorage (se borra al cerrar la pestaña)</h3>
           <ul class="list ok">
             <li>Paso actual del checkout</li><li>Producto y cantidad</li><li>Datos del cliente y de la entrega</li>
             <li>Marca y últimos 4 dígitos de la tarjeta</li><li><code>transactionId</code> y <code>reference</code></li>
