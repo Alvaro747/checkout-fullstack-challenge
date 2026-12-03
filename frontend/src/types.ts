@@ -39,7 +39,7 @@ export interface CheckoutConfig {
 
 export type TransactionStatus =
   'PENDING' | 'APPROVED' | 'DECLINED' | 'VOIDED' | 'ERROR';
-export type DeliveryStatus = 'PENDING' | 'ASSIGNED' | 'ON_HOLD' | 'CANCELLED';
+type DeliveryStatus = 'PENDING' | 'ASSIGNED' | 'ON_HOLD' | 'CANCELLED';
 
 export interface Transaction {
   id: string;
@@ -103,7 +103,6 @@ export type ErrorCode =
 /** Error serializable que viaja por Redux. */
 export interface AppError {
   code: ErrorCode;
-  message: string;
   details?: Record<string, unknown>;
   retryAfterSeconds?: number;
 }

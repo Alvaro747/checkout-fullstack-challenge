@@ -1,11 +1,8 @@
 import { err, errAsync, ok, okAsync, ResultAsync } from 'neverthrow';
 import { DomainError, transactionNotFound } from '../domain/errors';
-import { needsStatusSync, Transaction } from '../domain/models';
-import type {
-  PaymentGateway,
-  PaymentResult,
-  TransactionRepository,
-} from '../domain/ports';
+import { needsStatusSync, Transaction } from '../domain/transaction';
+import type { PaymentGateway, PaymentResult } from '../domain/payment-gateway';
+import type { TransactionRepository } from '../domain/repositories';
 import { NO_CHARGE_MESSAGE, recordPayment } from './payment-outcome';
 
 /**

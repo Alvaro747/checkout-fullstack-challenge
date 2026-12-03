@@ -6,7 +6,8 @@ import {
   saveLanguage,
   translate,
 } from '.';
-import { en, es } from './messages';
+import { en } from './en';
+import { es } from './es';
 
 describe('translate', () => {
   it('replaces parameters and picks singular or plural', () => {
@@ -79,13 +80,12 @@ describe('errorMessage', () => {
     expect(
       errorMessage(t, {
         code: 'OUT_OF_STOCK',
-        message: 'x',
         details: { available: 1 },
       }),
     ).toBe(
       'Solo quedan 1 unidad. Ajustamos la cantidad; no se hizo ningún cobro.',
     );
-    expect(errorMessage(t, { code: 'OUT_OF_STOCK', message: 'x' })).toBe(
+    expect(errorMessage(t, { code: 'OUT_OF_STOCK' })).toBe(
       'Se agotó este producto mientras comprabas. No se hizo ningún cobro.',
     );
   });
@@ -94,11 +94,10 @@ describe('errorMessage', () => {
     expect(
       errorMessage(t, {
         code: 'TOO_MANY_REQUESTS',
-        message: 'x',
         retryAfterSeconds: 30,
       }),
     ).toBe('Demasiados intentos. Espera un momento. Intenta de nuevo en 30 s.');
-    expect(errorMessage(t, { code: 'NETWORK_ERROR', message: 'x' })).toBe(
+    expect(errorMessage(t, { code: 'NETWORK_ERROR' })).toBe(
       'Sin conexión. Revisa tu internet e intenta de nuevo.',
     );
   });

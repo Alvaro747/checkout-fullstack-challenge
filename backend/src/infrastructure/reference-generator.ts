@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
-import type { ReferenceGenerator } from '../domain/ports';
+import type { ReferenceGenerator } from '../domain/reference-generator';
 
 /** Sin 0/O ni 1/I para que el cliente pueda leerla y dictarla sin confusiones. */
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';

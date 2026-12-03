@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { ResultAsync } from 'neverthrow';
 import type { DomainError } from '../../domain/errors';
-import type { Product } from '../../domain/models';
-import type { ProductRepository } from '../../domain/ports';
+import type { Product } from '../../domain/product';
+import type { ProductRepository } from '../../domain/repositories';
 import type { Product as ProductRow } from '../../generated/prisma/client';
 import { fromPrisma } from './persistence';
 import { PrismaService } from './prisma.service';

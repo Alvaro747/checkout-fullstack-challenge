@@ -1,4 +1,4 @@
-import { es } from '../i18n/messages';
+import { es } from '../i18n/es';
 import {
   detectBrand,
   digitsOnly,
@@ -6,9 +6,10 @@ import {
   formatExpiry,
   isValidLuhn,
   lastFour,
-  maskedNumber,
+  maskedCard,
   maxCardLength,
   parseExpiry,
+  previewNumber,
   validateCard,
   type CardForm,
 } from './card';
@@ -59,6 +60,14 @@ describe('formatting', () => {
     expect(maxCardLength(null)).toBe(19);
   });
 
+  it('pads the preview with dots in groups of four', () => {
+    expect(previewNumber('')).toBe('•••• •••• •••• ••••');
+    expect(previewNumber('4242 42')).toBe('4242 42•• •••• ••••');
+    expect(previewNumber('4242424242424242123')).toBe(
+      '4242 4242 4242 4242 123',
+    );
+  });
+
   it('adds the slash to the expiry while typing', () => {
     expect(formatExpiry('0')).toBe('0');
     expect(formatExpiry('08')).toBe('08');
@@ -76,8 +85,8 @@ describe('formatting', () => {
   it('keeps only digits, the last four and a masked label', () => {
     expect(digitsOnly('42 42-a')).toBe('4242');
     expect(lastFour('4242 4242 4242 1234')).toBe('1234');
-    expect(maskedNumber('VISA', '4242')).toBe('VISA •••• 4242');
-    expect(maskedNumber(null, '4242')).toBe('Tarjeta •••• 4242');
+    expect(maskedCard('VISA', '4242', 'Tarjeta')).toBe('VISA •••• 4242');
+    expect(maskedCard(null, '4242', 'Card')).toBe('Card •••• 4242');
   });
 });
 

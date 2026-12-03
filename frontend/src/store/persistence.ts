@@ -3,7 +3,7 @@ import {
   initialCheckoutState,
   type CheckoutState,
   type CheckoutStep,
-} from './checkoutSlice';
+} from './checkoutState';
 
 export const STORAGE_KEY = 'molienda.checkout.v1';
 

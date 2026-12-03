@@ -45,7 +45,7 @@ const SENSITIVE_KEYS = [
   'addressLine',
 ];
 
-export const REDACT_PATHS = SENSITIVE_KEYS.flatMap((key) => {
+const REDACT_PATHS = SENSITIVE_KEYS.flatMap((key) => {
   const k = /^[A-Za-z_]\w*$/.test(key) ? key : `["${key}"]`;
   const sep = k.startsWith('[') ? '' : '.';
   return [k, `*${sep}${k}`, `*.*${sep}${k}`, `*.*.*${sep}${k}`];

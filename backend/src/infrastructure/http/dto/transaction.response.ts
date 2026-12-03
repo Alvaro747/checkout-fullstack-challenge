@@ -1,12 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
-import {
-  CURRENCY,
-  Delivery,
-  DELIVERY_STATUSES,
-  Transaction,
-  TRANSACTION_STATUSES,
-} from '../../../domain/models';
-import { maskPhone } from '../mask';
+import { CURRENCY } from '../../../domain/money';
+import { Transaction, TRANSACTION_STATUSES } from '../../../domain/transaction';
+import { DeliveryResponse } from './delivery.response';
 
 export class AmountsResponse {
   @ApiProperty({
@@ -47,58 +42,6 @@ export class CardResponse {
 
   @ApiProperty({ example: '4242' })
   lastFour!: string;
-}
-
-export class DeliveryResponse {
-  @ApiProperty({ format: 'uuid' })
-  id!: string;
-
-  @ApiProperty({ format: 'uuid' })
-  transactionId!: string;
-
-  @ApiProperty({
-    enum: DELIVERY_STATUSES,
-    example: 'ASSIGNED',
-    description:
-      'PENDING hasta que se resuelve el pago; ASSIGNED (aprobado), ON_HOLD (aprobado pero agotado: requiere reembolso) o CANCELLED.',
-  })
-  status!: string;
-
-  @ApiProperty({ nullable: true, type: String, example: null })
-  statusReason!: string | null;
-
-  @ApiProperty({ example: 'Ana Gómez' })
-  recipientName!: string;
-
-  @ApiProperty({ example: '******4567', description: 'Enmascarado.' })
-  phoneNumber!: string;
-
-  @ApiProperty({ example: 'Cl. 10 #5-20, apto 301' })
-  addressLine!: string;
-
-  @ApiProperty({ example: 'Medellín' })
-  city!: string;
-
-  @ApiProperty({ example: 'Antioquia' })
-  region!: string;
-
-  @ApiProperty({ nullable: true, type: String, example: '110111' })
-  postalCode!: string | null;
-
-  static from(delivery: Delivery): DeliveryResponse {
-    return Object.assign(new DeliveryResponse(), {
-      id: delivery.id,
-      transactionId: delivery.transactionId,
-      status: delivery.status,
-      statusReason: delivery.statusReason,
-      recipientName: delivery.recipientName,
-      phoneNumber: maskPhone(delivery.phoneNumber),
-      addressLine: delivery.addressLine,
-      city: delivery.city,
-      region: delivery.region,
-      postalCode: delivery.postalCode,
-    });
-  }
 }
 
 /** Lo que el front necesita para el resumen, el polling y la pantalla de resultado. */

@@ -351,6 +351,12 @@ Sin frameworks de UI ni de CSS: **un solo sistema de diseño propio** en `fronte
   - frontend: los componentes muestran, los thunks orquestan, los servicios hablan con la red y las reglas viven en funciones puras (`utils/`).
 - **Errores como datos:** catálogo único de códigos, `Result` en vez de excepciones en el dominio, y un solo punto que los convierte en HTTP.
 - **Nombres del dominio** en el código (`ReconcilePendingPayments`, `ensureStock`, `deliveryOutcome`) y comentarios que explican el porqué, no el qué.
+- **SOLID:**
+  - **Responsabilidad única:** un archivo, una razón para cambiar. El adaptador de la pasarela se divide en cliente HTTP, traducción de respuestas y firma. El repositorio de transacciones, en mapper, cierre atómico y eventos. El store del front, en estado, acciones, thunks y transiciones. Cada pantalla es una composición de componentes pequeños.
+  - **Abierto/cerrado e inversión de dependencias:** los casos de uso dependen de puertos (interfaces). El único lugar que conoce las implementaciones es `infrastructure/wiring`, con un `useCaseProvider` tipado: el compilador verifica que cada caso de uso reciba un token por cada parámetro de su constructor.
+  - **Segregación de interfaces:** puertos separados para repositorios, pasarela y generador de referencias. Ningún caso de uso depende de lo que no usa.
+- **Sin código muerto:** [knip](https://knip.dev) revisa en la CI que no haya archivos, exports ni dependencias sin usar (`npm run deadcode` en front y back).
+- **Sin duplicación:** un solo helper convierte los errores de todos los thunks, y la lógica de campos tocados y errores se comparte entre los dos formularios (`useFieldErrors`).
 - **Commits pequeños y PRs por feature**, cada uno con lint, tipos y tests en verde.
 
 ## Seguridad
@@ -398,8 +404,8 @@ Todo con **Jest**. Los dos proyectos fallan si la cobertura baja del 80 %, tambi
 
 | Proyecto | Tests | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|---|
-| **Backend** (unitarios) | 251 | **98,58 %** | **89,02 %** | **97,93 %** | **99 %** |
-| **Frontend** | 226 | **99,69 %** | **96,77 %** | **99,19 %** | **99,66 %** |
+| **Backend** (unitarios) | 256 | **99,29 %** | **89,09 %** | **98,03 %** | **99,65 %** |
+| **Frontend** | 227 | **99,82 %** | **96,85 %** | **99,62 %** | **99,9 %** |
 
 Además:
 - **Backend e2e:** 13 tests sobre la app completa (compra completa con cierre en el servidor y GET de solo lectura, 409, 400 con todos los campos, ciudad fuera de su departamento, `GET /locations`, rate limiting y `requestId`).

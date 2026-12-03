@@ -1,7 +1,7 @@
 import { errAsync, okAsync } from 'neverthrow';
 import { persistenceError } from '../domain/errors';
-import type { Product } from '../domain/models';
-import type { ProductRepository } from '../domain/ports';
+import type { Product } from '../domain/product';
+import type { ProductRepository } from '../domain/repositories';
 import { GetProduct, GetProducts } from './queries';
 
 const grinder: Product = {

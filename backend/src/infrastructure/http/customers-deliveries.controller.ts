@@ -7,8 +7,8 @@ import {
 } from '@nestjs/swagger';
 import { GetCustomer, GetDelivery } from '../../application/queries';
 import { ApiErrors } from './api-docs';
-import { CustomerResponse } from './dto/misc.response';
-import { DeliveryResponse } from './dto/transaction.response';
+import { CustomerResponse } from './dto/customer.response';
+import { DeliveryResponse } from './dto/delivery.response';
 import { unwrapOrThrow } from './errors';
 import { UuidParam } from './validation';
 

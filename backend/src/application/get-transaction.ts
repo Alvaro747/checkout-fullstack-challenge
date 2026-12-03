@@ -1,7 +1,7 @@
 import { err, ok, ResultAsync } from 'neverthrow';
 import { DomainError, transactionNotFound } from '../domain/errors';
-import type { Transaction } from '../domain/models';
-import type { TransactionRepository } from '../domain/ports';
+import type { Transaction } from '../domain/transaction';
+import type { TransactionRepository } from '../domain/repositories';
 
 /**
  * Lectura pura del estado (GET /transactions/:id): no cambia nada. El cierre de los pagos lo hace

@@ -1,4 +1,5 @@
-import { api, ApiError } from '../services/api';
+import { api } from '../services/api';
+import { ApiError } from '../services/apiError';
 import { departments } from '../test/fixtures';
 import { createStore } from '.';
 import { fetchLocations } from './locationsSlice';

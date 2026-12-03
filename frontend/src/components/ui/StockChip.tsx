@@ -1,6 +1,6 @@
 import { useT } from '../../i18n';
 
-export const LOW_STOCK = 3;
+const LOW_STOCK = 3;
 
 export function StockChip({
   stock,

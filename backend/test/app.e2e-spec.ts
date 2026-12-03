@@ -15,14 +15,14 @@ import {
   InMemoryTransactions,
   SequentialReferences,
 } from '../src/application/testing/fakes';
+import { PAYMENT_GATEWAY } from '../src/domain/payment-gateway';
+import { REFERENCE_GENERATOR } from '../src/domain/reference-generator';
 import {
   CUSTOMER_REPOSITORY,
   DELIVERY_REPOSITORY,
-  PAYMENT_GATEWAY,
   PRODUCT_REPOSITORY,
-  REFERENCE_GENERATOR,
   TRANSACTION_REPOSITORY,
-} from '../src/domain/ports';
+} from '../src/domain/repositories';
 import { PrismaService } from '../src/infrastructure/database/prisma.service';
 import { configureApp } from '../src/infrastructure/http/app-setup';
 

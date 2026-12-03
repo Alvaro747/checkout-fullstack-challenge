@@ -3,9 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router';
 import { App } from '../App';
-import { api, ApiError } from '../services/api';
+import { api } from '../services/api';
+import { ApiError } from '../services/apiError';
 import { createStore } from '../store';
-import { initialCheckoutState } from '../store/checkoutSlice';
+import { initialCheckoutState } from '../store/checkoutState';
 import {
   config,
   delivery,
@@ -160,7 +161,6 @@ describe('ProductPage', () => {
         quantity: 2,
         error: {
           code: 'OUT_OF_STOCK',
-          message: 'x',
           details: { available: 2 },
         },
       },
@@ -267,7 +267,7 @@ describe('ProductPage', () => {
         step: 'PRODUCT',
         productId: 'other',
         quantity: 5,
-        error: { code: 'INTERNAL_ERROR', message: 'Otro' },
+        error: { code: 'INTERNAL_ERROR' },
       },
     });
     await screen.findByRole('heading', { name: product.name });

@@ -1,7 +1,8 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { useDispatch, useSelector } from 'react-redux';
 import { detectLanguage, saveLanguage } from '../i18n';
-import checkout, { type CheckoutState } from './checkoutSlice';
+import checkout from './checkoutSlice';
+import type { CheckoutState } from './checkoutState';
 import locations from './locationsSlice';
 import products from './productsSlice';
 import { loadCheckout, saveCheckout } from './persistence';
@@ -44,8 +45,7 @@ export const createAppStore = () => {
   });
 };
 
-export type AppStore = ReturnType<typeof createStore>;
-export type AppDispatch = AppStore['dispatch'];
+export type AppDispatch = ReturnType<typeof createStore>['dispatch'];
 
 export const useAppDispatch = useDispatch.withTypes<AppDispatch>();
 export const useAppSelector = useSelector.withTypes<RootState>();

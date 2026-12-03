@@ -1,10 +1,11 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { api, toAppError } from '../services/api';
+import { createSlice } from '@reduxjs/toolkit';
+import { api } from '../services/api';
 import type { AppError, Product } from '../types';
+import { createAppThunk } from './appThunk';
 
 type LoadStatus = 'idle' | 'loading' | 'succeeded' | 'failed';
 
-export interface ProductsState {
+interface ProductsState {
   items: Product[];
   listStatus: LoadStatus;
   listError: AppError | null;
@@ -13,7 +14,7 @@ export interface ProductsState {
   detailError: AppError | null;
 }
 
-export const initialProductsState: ProductsState = {
+const initialState: ProductsState = {
   items: [],
   listStatus: 'idle',
   listError: null,
@@ -22,47 +23,28 @@ export const initialProductsState: ProductsState = {
   detailError: null,
 };
 
-export const fetchProducts = createAsyncThunk<
-  Product[],
-  void,
-  { rejectValue: AppError }
->('products/fetchAll', async (_, { rejectWithValue }) => {
-  try {
-    return await api.getProducts();
-  } catch (error) {
-    return rejectWithValue(toAppError(error));
-  }
-});
+export const fetchProducts = createAppThunk<Product[]>(
+  'products/fetchAll',
+  () => api.getProducts(),
+);
 
-export const fetchProduct = createAsyncThunk<
-  Product,
-  string,
-  { rejectValue: AppError }
->('products/fetchOne', async (id, { rejectWithValue }) => {
-  try {
-    return await api.getProduct(id);
-  } catch (error) {
-    return rejectWithValue(toAppError(error));
-  }
-});
+export const fetchProduct = createAppThunk<Product, string>(
+  'products/fetchOne',
+  (id) => api.getProduct(id),
+);
 
 /** Solo el stock (GET /products/:id/stock): tras una compra o un OUT_OF_STOCK. */
-export const refreshStock = createAsyncThunk<
+export const refreshStock = createAppThunk<
   { productId: string; stock: number },
-  string,
-  { rejectValue: AppError }
->('products/refreshStock', async (id, { rejectWithValue }) => {
-  try {
-    const { productId, stock } = await api.getStock(id);
-    return { productId, stock };
-  } catch (error) {
-    return rejectWithValue(toAppError(error));
-  }
+  string
+>('products/refreshStock', async (id) => {
+  const { productId, stock } = await api.getStock(id);
+  return { productId, stock };
 });
 
 const productsSlice = createSlice({
   name: 'products',
-  initialState: initialProductsState,
+  initialState,
   reducers: {},
   extraReducers: (builder) => {
     builder

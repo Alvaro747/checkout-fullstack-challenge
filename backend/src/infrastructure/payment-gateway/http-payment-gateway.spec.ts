@@ -2,11 +2,8 @@ import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { createHash } from 'node:crypto';
 import type { AppConfig } from '../config';
-import {
-  HttpPaymentGateway,
-  TIMEOUTS,
-  validationMessages,
-} from './http-payment-gateway';
+import { validationMessages } from './gateway-mappers';
+import { HttpPaymentGateway, TIMEOUTS } from './http-payment-gateway';
 
 const settings: AppConfig['payment'] = {
   apiUrl: 'https://sandbox.example.com/v1',

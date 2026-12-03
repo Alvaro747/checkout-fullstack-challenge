@@ -1,4 +1,5 @@
-import { api, ApiError } from '../services/api';
+import { api } from '../services/api';
+import { ApiError } from '../services/apiError';
 import { otherProduct, product } from '../test/fixtures';
 import { createStore } from '.';
 import { fetchProduct, fetchProducts, refreshStock } from './productsSlice';
@@ -54,7 +55,6 @@ it('keeps the error when a product does not exist', async () => {
     detailStatus: 'failed',
     detailError: {
       code: 'PRODUCT_NOT_FOUND',
-      message: 'Este producto ya no está disponible.',
     },
   });
 });

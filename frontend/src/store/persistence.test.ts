@@ -1,5 +1,5 @@
 import { config, delivery, transaction } from '../test/fixtures';
-import { initialCheckoutState, type CheckoutState } from './checkoutSlice';
+import { initialCheckoutState, type CheckoutState } from './checkoutState';
 import {
   loadCheckout,
   restore,

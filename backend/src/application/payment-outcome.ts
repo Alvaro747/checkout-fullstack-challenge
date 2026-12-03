@@ -1,7 +1,8 @@
 import { okAsync, ResultAsync } from 'neverthrow';
 import type { DomainError } from '../domain/errors';
-import { isFinal, Transaction } from '../domain/models';
-import type { PaymentResult, TransactionRepository } from '../domain/ports';
+import { isFinal, Transaction } from '../domain/transaction';
+import type { PaymentResult } from '../domain/payment-gateway';
+import type { TransactionRepository } from '../domain/repositories';
 
 export const NO_CHARGE_MESSAGE =
   'La pasarela no registró el cobro; no se realizó ningún cargo.';

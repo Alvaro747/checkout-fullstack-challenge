@@ -1,5 +1,5 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { filterOptions, searchKey } from '../../utils/delivery';
+import { useId } from 'react';
+import { useCombobox } from './useCombobox';
 
 interface ComboboxProps {
   label: string;
@@ -39,60 +39,9 @@ export function Combobox({
   const id = useId();
   const listId = `${id}-list`;
   const messageId = `${id}-message`;
-  const [query, setQuery] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const listRef = useRef<HTMLUListElement>(null);
-
-  const results = useMemo(
-    () => filterOptions(options, query ?? ''),
-    [options, query],
-  );
+  const combobox = useCombobox({ id, options, value, onChange, onBlur });
+  const { query, open, active, results, listRef, optionId } = combobox;
   const message = error ?? hint;
-  const optionId = (index: number) => `${id}-option-${index}`;
-
-  function select(option: string) {
-    onChange(option);
-    setQuery(null);
-    setOpen(false);
-  }
-
-  function move(delta: number) {
-    if (!open) setOpen(true);
-    const next = Math.max(0, Math.min(results.length - 1, active + delta));
-    setActive(next);
-    listRef.current
-      ?.querySelector(`#${CSS.escape(optionId(next))}`)
-      ?.scrollIntoView?.({ block: 'nearest' });
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault();
-        move(1);
-        break;
-      case 'ArrowUp':
-        event.preventDefault();
-        move(-1);
-        break;
-      case 'Enter':
-        if (open && results[active]) {
-          event.preventDefault();
-          select(results[active]);
-        }
-        break;
-      case 'Escape':
-        if (open) {
-          // Cierra solo la lista, no el modal que la contiene.
-          event.preventDefault();
-          event.stopPropagation();
-          setOpen(false);
-          setQuery(null);
-        }
-        break;
-    }
-  }
 
   const expanded = open && !disabled;
 
@@ -119,24 +68,11 @@ export function Combobox({
           placeholder={placeholder}
           disabled={disabled}
           value={query ?? value}
-          onFocus={() => setOpen(true)}
-          onClick={() => setOpen(true)}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setActive(0);
-            setOpen(true);
-          }}
-          onKeyDown={onKeyDown}
-          onBlur={() => {
-            // Lo escrito que no es una opción no se guarda: vuelve al valor elegido.
-            const exact = options.find(
-              (o) => searchKey(o) === searchKey(query ?? ''),
-            );
-            if (query !== null && exact && exact !== value) onChange(exact);
-            setQuery(null);
-            setOpen(false);
-            onBlur?.();
-          }}
+          onFocus={combobox.show}
+          onClick={combobox.show}
+          onChange={(event) => combobox.onType(event.target.value)}
+          onKeyDown={combobox.onKeyDown}
+          onBlur={combobox.onInputBlur}
         />
         <span className="combobox__chevron" aria-hidden="true">
           ▾
@@ -166,9 +102,9 @@ export function Combobox({
               // mousedown en vez de click: se elige antes de que el input pierda el foco.
               onMouseDown={(event) => {
                 event.preventDefault();
-                select(option);
+                combobox.select(option);
               }}
-              onMouseEnter={() => setActive(index)}
+              onMouseEnter={() => combobox.setActive(index)}
             >
               {option}
             </li>

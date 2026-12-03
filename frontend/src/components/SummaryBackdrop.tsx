@@ -1,14 +1,15 @@
 import { useCallback, useRef } from 'react';
-import { errorDismissed, payOrder, stepChanged } from '../store/checkoutSlice';
+import { errorDismissed, stepChanged } from '../store/checkoutSlice';
+import { payOrder } from '../store/checkoutThunks';
 import { useT } from '../i18n';
 import { errorMessage } from '../i18n/errors';
 import { useAppDispatch, useAppSelector } from '../store';
-import { placeLabel } from '../utils/delivery';
 import { formatCOP, orderTotals } from '../utils/money';
 import type { Product } from '../types';
 import { Banner } from './ui/Banner';
 import { Button } from './ui/Button';
-import { CardBrandLogo } from './ui/CardBrandLogo';
+import { OrderReceipt } from './summary/OrderReceipt';
+import { SummaryContext } from './summary/SummaryContext';
 import { useFocusTrap } from './ui/useFocusTrap';
 
 /**
@@ -51,67 +52,21 @@ export function SummaryBackdrop({ product }: { product: Product }) {
             {t('summary.title')}
           </h2>
         </div>
-        <ul className="context">
-          <li className="context__row">
-            <img
-              className="context__thumb"
-              src={product.imageUrl}
-              alt=""
-              width={44}
-              height={44}
-            />
-            <span>
-              <strong>{product.name}</strong>
-              <small>{t('summary.quantity', { count: quantity })}</small>
-            </span>
-          </li>
-          <li className="context__row">
-            <span className="context__icon context__icon--card">
-              <CardBrandLogo brand={card.brand} size="sm" />
-            </span>
-            <span>
-              <strong className="mono">
-                {card.brand ?? t('card.generic')} •••• {card.lastFour}
-              </strong>
-              <small>
-                {t('card.installmentsCount', { count: card.installments })}
-              </small>
-            </span>
-          </li>
-          <li className="context__row">
-            <span className="context__icon" aria-hidden="true">
-              ⌂
-            </span>
-            <span>
-              <strong>{delivery.addressLine}</strong>
-              <small>{placeLabel(delivery.city, delivery.region)}</small>
-            </span>
-          </li>
-        </ul>
+        <SummaryContext
+          product={product}
+          quantity={quantity}
+          card={card}
+          delivery={delivery}
+        />
       </section>
 
       <section className="backdrop__front" aria-label={t('summary.order')}>
         <h3 className="receipt__title">{t('summary.order')}</h3>
-        <dl className="receipt">
-          <div className="receipt__row">
-            <dt>{t('summary.product', { count: quantity })}</dt>
-            <dd className="mono">{formatCOP(totals.productAmountInCents)}</dd>
-          </div>
-          <div className="receipt__row">
-            <dt>{t('summary.baseFee')}</dt>
-            <dd className="mono">{formatCOP(totals.baseFeeInCents)}</dd>
-          </div>
-          <div className="receipt__row">
-            <dt>{t('summary.deliveryFee')}</dt>
-            <dd className="mono">{formatCOP(totals.deliveryFeeInCents)}</dd>
-          </div>
-          <div className="receipt__row receipt__row--total">
-            <dt>
-              {t('summary.total')} <small>{config.currency}</small>
-            </dt>
-            <dd className="mono">{formatCOP(totals.totalAmountInCents)}</dd>
-          </div>
-        </dl>
+        <OrderReceipt
+          totals={totals}
+          quantity={quantity}
+          currency={config.currency}
+        />
 
         {error && (
           <Banner

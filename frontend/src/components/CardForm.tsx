@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
+import { useFieldErrors } from '../hooks/useFieldErrors';
 import { useT } from '../i18n';
-import { stepChanged, submitCard } from '../store/checkoutSlice';
 import { useAppDispatch, useAppSelector } from '../store';
+import { submitCard } from '../store/checkoutThunks';
 import {
   detectBrand,
   formatCardNumber,
@@ -10,12 +11,14 @@ import {
   validateCard,
   type CardForm as CardFormValues,
 } from '../utils/card';
+import { CardPreview } from './card/CardPreview';
+import { InstallmentsSelect } from './card/InstallmentsSelect';
+import { SavedCard } from './card/SavedCard';
+import { Banner } from './ui/Banner';
 import { Button } from './ui/Button';
 import { CardBrandLogo } from './ui/CardBrandLogo';
 import { TextField } from './ui/TextField';
-import { Banner } from './ui/Banner';
 
-const INSTALLMENTS = [1, 2, 3, 6, 12, 24, 36];
 const EMPTY: CardFormValues = {
   number: '',
   expiry: '',
@@ -23,6 +26,7 @@ const EMPTY: CardFormValues = {
   holder: '',
   installments: 1,
 };
+const FIELDS = ['number', 'expiry', 'cvc', 'holder', 'installments'] as const;
 
 /**
  * Paso 1 del modal. Los datos de la tarjeta viven solo en el estado local de este componente:
@@ -36,96 +40,34 @@ export function CardForm() {
   );
   const [form, setForm] = useState<CardFormValues>(EMPTY);
   const [changing, setChanging] = useState(false);
-  const [touched, setTouched] = useState<
-    Partial<Record<keyof CardFormValues, boolean>>
-  >({});
-
+  const { errorOf, touch, touchAll, valid } = useFieldErrors(
+    validateCard(form),
+  );
   const brand = detectBrand(form.number);
-  const errors = validateCard(form);
-  const valid = Object.keys(errors).length === 0;
-  const show = (field: keyof CardFormValues) => {
-    const error = touched[field] ? errors[field] : undefined;
-    return error && t(error);
-  };
+
+  if (card && cardToken && !changing) {
+    return <SavedCard card={card} onChange={() => setChanging(true)} />;
+  }
 
   const update = (field: keyof CardFormValues, value: string | number) =>
     setForm((current) => ({ ...current, [field]: value }));
-  const blur = (field: keyof CardFormValues) => () =>
-    setTouched((current) => ({ ...current, [field]: true }));
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    setTouched({
-      number: true,
-      expiry: true,
-      cvc: true,
-      holder: true,
-      installments: true,
-    });
+    touchAll(FIELDS);
     if (valid) void dispatch(submitCard(form));
   }
-
-  // Ya hay una tarjeta tokenizada (el usuario volvió desde «Entrega»): no se pide de nuevo.
-  if (card && cardToken && !changing) {
-    return (
-      <div className="sheet__form">
-        <div className="saved-card">
-          <CardBrandLogo brand={card.brand} />
-          <span>
-            <strong className="mono">
-              {card.brand ?? t('card.generic')} •••• {card.lastFour}
-            </strong>
-            <small>{t('card.validated', { count: card.installments })}</small>
-          </span>
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() => setChanging(true)}
-          >
-            {t('card.change')}
-          </button>
-        </div>
-        <div className="sheet__actions">
-          <Button block onClick={() => dispatch(stepChanged('DELIVERY'))}>
-            {t('common.continue')}
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  const digits = form.number.replace(/\D/g, '');
-  // Lo escrito + relleno con puntos, en grupos de 4: «4242 •••• •••• ••••».
-  const preview = digits
-    .padEnd(Math.max(16, digits.length), '•')
-    .replace(/(.{4})(?=.)/g, '$1 ');
 
   return (
     <form className="sheet__form" onSubmit={onSubmit} noValidate>
       {notice && <Banner tone="info">{t(notice)}</Banner>}
 
-      <div
-        className={`card-preview${brand ? ` card-preview--${brand.toLowerCase()}` : ''}`}
-        aria-hidden="true"
-      >
-        <span className="card-preview__chip" />
-        <span className="card-preview__brand">
-          <CardBrandLogo brand={brand} />
-        </span>
-        <span className="card-preview__number mono">{preview}</span>
-        <span className="card-preview__row">
-          <span>
-            <small>{t('card.holderPreview')}</small>
-            {form.holder.trim() || t('card.holderPlaceholder')}
-          </span>
-          <span>
-            <small>{t('card.expiry')}</small>
-            <span className="mono">
-              {form.expiry || t('card.expiryPlaceholder')}
-            </span>
-          </span>
-        </span>
-      </div>
+      <CardPreview
+        number={form.number}
+        holder={form.holder}
+        expiry={form.expiry}
+        brand={brand}
+      />
 
       <TextField
         label={t('card.number')}
@@ -139,8 +81,8 @@ export function CardForm() {
         onChange={(event) =>
           update('number', formatCardNumber(event.target.value))
         }
-        onBlur={blur('number')}
-        error={cardError ? t(cardError) : show('number')}
+        onBlur={touch('number')}
+        error={cardError ? t(cardError) : errorOf('number')}
         end={<CardBrandLogo brand={brand} size="sm" />}
       />
 
@@ -157,8 +99,8 @@ export function CardForm() {
           onChange={(event) =>
             update('expiry', formatExpiry(event.target.value))
           }
-          onBlur={blur('expiry')}
-          error={show('expiry')}
+          onBlur={touch('expiry')}
+          error={errorOf('expiry')}
         />
         <TextField
           label={t('card.cvc')}
@@ -172,30 +114,13 @@ export function CardForm() {
           onChange={(event) =>
             update('cvc', event.target.value.replace(/\D/g, '').slice(0, 3))
           }
-          onBlur={blur('cvc')}
-          error={show('cvc')}
+          onBlur={touch('cvc')}
+          error={errorOf('cvc')}
         />
-        <div className="field">
-          <label className="field__label" htmlFor="installments">
-            {t('card.installments')}
-          </label>
-          <div className="field__control">
-            <select
-              id="installments"
-              className="field__input"
-              value={form.installments}
-              onChange={(event) =>
-                update('installments', Number(event.target.value))
-              }
-            >
-              {INSTALLMENTS.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+        <InstallmentsSelect
+          value={form.installments}
+          onChange={(value) => update('installments', value)}
+        />
       </div>
 
       <TextField
@@ -207,8 +132,8 @@ export function CardForm() {
         value={form.holder}
         maxLength={80}
         onChange={(event) => update('holder', event.target.value)}
-        onBlur={blur('holder')}
-        error={show('holder')}
+        onBlur={touch('holder')}
+        error={errorOf('holder')}
       />
 
       <p className="sheet__hint">

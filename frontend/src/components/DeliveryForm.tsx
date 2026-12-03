@@ -1,69 +1,52 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import type { FormEvent } from 'react';
+import { useFieldErrors } from '../hooks/useFieldErrors';
 import { useT, type MessageKey } from '../i18n';
-import { deliveryChanged, deliverySubmitted } from '../store/checkoutSlice';
-import { fetchLocations } from '../store/locationsSlice';
 import { useAppDispatch, useAppSelector } from '../store';
+import { deliveryChanged, deliverySubmitted } from '../store/checkoutSlice';
 import {
-  citiesOf,
   validateDelivery,
   type DeliveryForm as DeliveryValues,
 } from '../utils/delivery';
-import { Banner } from './ui/Banner';
+import { ConsentFields } from './delivery/ConsentFields';
+import { PlaceFields } from './delivery/PlaceFields';
 import { Button } from './ui/Button';
-import { Combobox } from './ui/Combobox';
 import { TextField } from './ui/TextField';
 
-type Field = keyof DeliveryValues;
+type TextFieldName = 'fullName' | 'email' | 'phoneNumber' | 'addressLine';
+const FIELDS = [
+  'fullName',
+  'email',
+  'phoneNumber',
+  'addressLine',
+  'region',
+  'city',
+  'acceptTerms',
+  'acceptPersonalData',
+] as const satisfies readonly (keyof DeliveryValues)[];
 
 /**
- * Paso 2 del modal. Estos datos sí se guardan (Redux + localStorage) para no perderlos al recargar.
- * Las dos casillas corresponden a los dos tokens de aceptación de la pasarela.
+ * Paso 2 del modal. Estos datos sí se guardan (Redux + sessionStorage) para no perderlos al recargar.
  * Departamento y ciudad se eligen de la DIVIPOLA: no se aceptan textos libres.
  */
 export function DeliveryForm() {
   const dispatch = useAppDispatch();
   const { t } = useT();
   const form = useAppSelector((state) => state.checkout.delivery);
-  const acceptance = useAppSelector(
-    (state) => state.checkout.config?.acceptance,
+  const departments = useAppSelector((state) => state.locations.departments);
+  const { errorOf, touch, touchAll, valid } = useFieldErrors(
+    validateDelivery(form, departments),
   );
-  const locations = useAppSelector((state) => state.locations);
-  const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
-
-  useEffect(() => {
-    void dispatch(fetchLocations());
-  }, [dispatch]);
-
-  const { departments } = locations;
-  const departmentNames = useMemo(
-    () => departments.map((d) => d.name),
-    [departments],
-  );
-  const cities = useMemo(
-    () => citiesOf(departments, form.region),
-    [departments, form.region],
-  );
-  const loading = locations.status !== 'succeeded';
-
-  const errors = validateDelivery(form, departments);
-  const valid = Object.keys(errors).length === 0;
-  const show = (field: Field) => {
-    const error = touched[field] ? errors[field] : undefined;
-    return error && t(error);
-  };
-  const update = (field: Field, value: string | boolean) =>
-    dispatch(deliveryChanged({ ...form, [field]: value }));
-  const blur = (field: Field) => () =>
-    setTouched((current) => ({ ...current, [field]: true }));
+  const update = (changes: Partial<DeliveryValues>) =>
+    dispatch(deliveryChanged({ ...form, ...changes }));
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    setTouched(Object.fromEntries(Object.keys(form).map((key) => [key, true])));
+    touchAll(FIELDS);
     if (valid) dispatch(deliverySubmitted(form));
   }
 
   const text = (
-    field: Exclude<Field, 'acceptTerms' | 'acceptPersonalData'>,
+    field: TextFieldName,
     label: MessageKey,
     props: Partial<Parameters<typeof TextField>[0]> = {},
   ) => (
@@ -71,9 +54,9 @@ export function DeliveryForm() {
       label={t(label)}
       name={field}
       value={form[field]}
-      onChange={(event) => update(field, event.target.value)}
-      onBlur={blur(field)}
-      error={show(field)}
+      onChange={(event) => update({ [field]: event.target.value })}
+      onBlur={touch(field)}
+      error={errorOf(field)}
       {...props}
     />
   );
@@ -105,120 +88,25 @@ export function DeliveryForm() {
         placeholder: 'Cl. 10 #5-20, apto 301',
         maxLength: 120,
       })}
-      {locations.status === 'failed' && (
-        <Banner
-          action={{
-            label: t('common.retry'),
-            onClick: () => void dispatch(fetchLocations()),
-          }}
-        >
-          {t('delivery.locationsFailed')}
-        </Banner>
-      )}
-      <div className="grid-2">
-        <Combobox
-          label={t('delivery.region')}
-          name="region"
-          options={departmentNames}
-          value={form.region}
-          placeholder={t(loading ? 'delivery.loading' : 'delivery.search')}
-          noResults={(query) => t('delivery.noResults', { query })}
-          disabled={loading}
-          onChange={(region) =>
-            // Otro departamento: la ciudad anterior ya no aplica.
-            dispatch(
-              deliveryChanged({
-                ...form,
-                region,
-                city: citiesOf(departments, region).includes(form.city)
-                  ? form.city
-                  : '',
-              }),
-            )
-          }
-          onBlur={blur('region')}
-          error={show('region')}
-        />
-        <Combobox
-          label={t('delivery.city')}
-          name="city"
-          options={cities}
-          value={form.city}
-          placeholder={t(
-            form.region ? 'delivery.search' : 'delivery.chooseRegionFirst',
-          )}
-          noResults={(query) => t('delivery.noResults', { query })}
-          disabled={loading || cities.length === 0}
-          onChange={(city) => update('city', city)}
-          onBlur={blur('city')}
-          error={show('city')}
-        />
-      </div>
-
-      <fieldset className="consents">
-        <legend className="visually-hidden">{t('delivery.consents')}</legend>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={form.acceptTerms}
-            onChange={(event) => update('acceptTerms', event.target.checked)}
-            onBlur={blur('acceptTerms')}
-          />
-          <Consent
-            text={t('delivery.acceptTerms')}
-            link={t('delivery.termsLink')}
-            href={acceptance?.acceptancePermalink}
-          />
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={form.acceptPersonalData}
-            onChange={(event) =>
-              update('acceptPersonalData', event.target.checked)
-            }
-            onBlur={blur('acceptPersonalData')}
-          />
-          <Consent
-            text={t('delivery.acceptData')}
-            link={t('delivery.dataLink')}
-            href={acceptance?.personalAuthPermalink}
-          />
-        </label>
-        {(show('acceptTerms') ?? show('acceptPersonalData')) && (
-          <p className="field__message field__message--error" role="alert">
-            {show('acceptTerms') ?? show('acceptPersonalData')}
-          </p>
-        )}
-      </fieldset>
-
+      <PlaceFields
+        region={form.region}
+        city={form.city}
+        onChange={update}
+        errorOf={errorOf}
+        touch={touch}
+      />
+      <ConsentFields
+        acceptTerms={form.acceptTerms}
+        acceptPersonalData={form.acceptPersonalData}
+        onChange={(field, value) => update({ [field]: value })}
+        touch={touch}
+        error={errorOf('acceptTerms') ?? errorOf('acceptPersonalData')}
+      />
       <div className="sheet__actions">
         <Button type="submit" block disabled={!valid}>
           {t('delivery.submit')}
         </Button>
       </div>
     </form>
-  );
-}
-
-/** «Acepto el {link}»: el enlace va dentro del texto traducido. */
-function Consent({
-  text,
-  link,
-  href,
-}: {
-  text: string;
-  link: string;
-  href?: string;
-}) {
-  const [before = '', after = ''] = text.split('{link}');
-  return (
-    <span>
-      {before}
-      <a href={href} target="_blank" rel="noopener noreferrer">
-        {link}
-      </a>
-      {after}
-    </span>
   );
 }

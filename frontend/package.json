@@ -12,7 +12,8 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
     "test": "jest",
     "test:cov": "jest --coverage",
-    "images": "node scripts/generate-images.mjs"
+    "images": "node scripts/generate-images.mjs",
+    "deadcode": "knip"
   },
   "dependencies": {
     "@reduxjs/toolkit": "2.16.0",
@@ -38,6 +39,7 @@
     "globals": "17.15.0",
     "jest": "30.5.2",
     "jest-environment-jsdom": "30.5.2",
+    "knip": "6.50.0",
     "prettier": "3.10.1",
     "sharp": "0.35.6",
     "ts-jest": "29.4.15",

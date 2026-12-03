@@ -5,11 +5,11 @@ export interface UiState {
   language: Language;
 }
 
-export const initialUiState: UiState = { language: 'es' };
+const initialState: UiState = { language: 'es' };
 
 const uiSlice = createSlice({
   name: 'ui',
-  initialState: initialUiState,
+  initialState,
   reducers: {
     languageChanged(state, { payload }: PayloadAction<Language>) {
       state.language = payload;

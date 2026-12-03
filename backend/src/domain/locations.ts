@@ -1,7 +1,7 @@
 import { COLOMBIA } from './colombia-locations';
 
 /** Departamentos y municipios de Colombia (DIVIPOLA del DANE). */
-export interface City {
+interface City {
   code: string;
   name: string;
 }
