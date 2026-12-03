@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/main.ts", "prisma/seed.ts", "prisma.config.ts", "scripts/*.mjs", "test/**/*.ts"],
+  "project": ["src/**/*.ts", "prisma/**/*.ts", "test/**/*.ts", "scripts/**/*.mjs"],
+  "ignore": ["src/generated/**"],
+  "ignoreDependencies": [
+    "@prisma/client",
+    "pino-pretty"
+  ]
+}
