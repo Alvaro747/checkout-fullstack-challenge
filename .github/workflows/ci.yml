@@ -43,6 +43,8 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npm run lint:check
+      - name: Sin código muerto (knip)
+        run: npm run deadcode
       - name: Unit tests (cobertura mínima 80 %)
         run: npm run test:cov
       - run: npm run test:e2e
@@ -72,6 +74,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint:check
+      - name: Sin código muerto (knip)
+        run: npm run deadcode
       - name: Tests (cobertura mínima 80 %)
         run: npm run test:cov
       - run: npm run build
