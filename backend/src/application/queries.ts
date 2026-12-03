@@ -5,12 +5,14 @@ import {
   DomainError,
   productNotFound,
 } from '../domain/errors';
-import type { Customer, Delivery, Product } from '../domain/models';
+import type { Customer } from '../domain/customer';
+import type { Delivery } from '../domain/delivery';
+import type { Product } from '../domain/product';
 import type {
   CustomerRepository,
   DeliveryRepository,
   ProductRepository,
-} from '../domain/ports';
+} from '../domain/repositories';
 
 /**
  * Lecturas simples. No conocen Nest: reciben los puertos por constructor

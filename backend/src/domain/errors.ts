@@ -1,4 +1,4 @@
-import type { TransactionStatus } from './models';
+import type { TransactionStatus } from './transaction';
 
 /**
  * Errores de negocio. Son datos (no excepciones): viajan por el riel de error de ROP

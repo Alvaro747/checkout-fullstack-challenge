@@ -1,7 +1,7 @@
 import type { ResultAsync } from 'neverthrow';
 import type { DomainError } from '../domain/errors';
-import { CURRENCY, Fees } from '../domain/models';
-import type { Acceptance, PaymentGateway } from '../domain/ports';
+import { CURRENCY, Fees } from '../domain/money';
+import type { Acceptance, PaymentGateway } from '../domain/payment-gateway';
 
 export interface CheckoutConfig {
   currency: string;

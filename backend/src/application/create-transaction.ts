@@ -1,19 +1,15 @@
 import { err, ok, ResultAsync } from 'neverthrow';
 import { DomainError, productNotFound } from '../domain/errors';
-import {
-  calculateAmounts,
-  CURRENCY,
-  ensureStock,
-  Fees,
-  Transaction,
-} from '../domain/models';
+import { calculateAmounts, CURRENCY, Fees } from '../domain/money';
+import { ensureStock } from '../domain/product';
+import { Transaction } from '../domain/transaction';
+import type { ReferenceGenerator } from '../domain/reference-generator';
 import type {
   CustomerRepository,
   NewCustomer,
   ProductRepository,
-  ReferenceGenerator,
   TransactionRepository,
-} from '../domain/ports';
+} from '../domain/repositories';
 
 export interface CreateTransactionInput {
   productId: string;

@@ -1,25 +1,24 @@
 import { errAsync, okAsync, ResultAsync } from 'neverthrow';
 import { DomainError, persistenceError } from '../../domain/errors';
-import {
-  Customer,
-  deliveryOutcome,
-  FinalTransactionStatus,
-  Product,
-  Transaction,
-} from '../../domain/models';
+import { Customer } from '../../domain/customer';
+import { deliveryOutcome } from '../../domain/delivery';
+import { Product } from '../../domain/product';
+import { FinalTransactionStatus, Transaction } from '../../domain/transaction';
 import type {
   Acceptance,
   ChargeRequest,
+  PaymentGateway,
+  PaymentResult,
+} from '../../domain/payment-gateway';
+import type { ReferenceGenerator } from '../../domain/reference-generator';
+import type {
   CustomerRepository,
   DeliveryRepository,
   NewCustomer,
   NewTransaction,
-  PaymentGateway,
-  PaymentResult,
   ProductRepository,
-  ReferenceGenerator,
   TransactionRepository,
-} from '../../domain/ports';
+} from '../../domain/repositories';
 
 /**
  * Dobles en memoria de los puertos, solo para tests. Implementan las mismas reglas que los

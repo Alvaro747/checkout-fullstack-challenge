@@ -1,28 +1,22 @@
 import type { ResultAsync } from 'neverthrow';
+import type { Customer } from './customer';
+import type { Delivery } from './delivery';
 import type { DomainError } from './errors';
-import type {
-  Amounts,
-  Card,
-  Customer,
-  Delivery,
-  FinalTransactionStatus,
-  Product,
-  Transaction,
-  TransactionStatus,
-} from './models';
+import type { Amounts } from './money';
+import type { PaymentResult } from './payment-gateway';
+import type { Product } from './product';
+import type { FinalTransactionStatus, Transaction } from './transaction';
 
 /**
- * Puertos: lo que el negocio necesita del mundo exterior, expresado como interfaces.
- * Devuelven ResultAsync: un fallo de infraestructura llega como DomainError por el riel de error.
- * Los adaptadores de infrastructure/ los implementan; app.module.ts los conecta.
+ * Puertos de persistencia: lo que el negocio necesita guardar y leer, como interfaces.
+ * Devuelven ResultAsync: un fallo de la BD llega como PERSISTENCE_ERROR por el riel de error.
+ * Los implementan los adaptadores de infrastructure/database (ver infrastructure/wiring).
  */
 
 export const PRODUCT_REPOSITORY = Symbol('ProductRepository');
 export const CUSTOMER_REPOSITORY = Symbol('CustomerRepository');
 export const DELIVERY_REPOSITORY = Symbol('DeliveryRepository');
 export const TRANSACTION_REPOSITORY = Symbol('TransactionRepository');
-export const PAYMENT_GATEWAY = Symbol('PaymentGateway');
-export const REFERENCE_GENERATOR = Symbol('ReferenceGenerator');
 
 export interface ProductRepository {
   findAll(): ResultAsync<Product[], DomainError>;
@@ -48,7 +42,7 @@ export interface DeliveryRepository {
   findById(id: string): ResultAsync<Delivery | null, DomainError>;
 }
 
-export interface NewDelivery {
+interface NewDelivery {
   recipientName: string;
   phoneNumber: string;
   addressLine: string;
@@ -64,13 +58,6 @@ export interface NewTransaction extends Amounts {
   quantity: number;
   currency: string;
   delivery: NewDelivery;
-}
-
-export interface PaymentResult {
-  gatewayTransactionId: string;
-  status: TransactionStatus;
-  statusMessage: string | null;
-  card: Card | null;
 }
 
 export interface TransactionRepository {
@@ -101,46 +88,4 @@ export interface TransactionRepository {
     status: FinalTransactionStatus,
     statusMessage: string | null,
   ): ResultAsync<Transaction, DomainError>;
-}
-
-export interface Acceptance {
-  acceptanceToken: string;
-  acceptancePermalink: string;
-  personalAuthToken: string;
-  personalAuthPermalink: string;
-}
-
-export interface ChargeRequest {
-  reference: string;
-  amountInCents: number;
-  currency: string;
-  customerEmail: string;
-  cardToken: string;
-  installments: number;
-  acceptanceToken: string;
-  personalAuthToken: string;
-}
-
-export interface PaymentGateway {
-  publicKey(): string;
-  /** URL a la que el navegador envía la tarjeta para tokenizarla (con la llave pública). */
-  cardTokenizationUrl(): string;
-  /** Tokens de aceptación de los términos y del tratamiento de datos. */
-  getAcceptance(): ResultAsync<Acceptance, DomainError>;
-  /**
-   * Envía el cobro. Errores: PAYMENT_DATA_REJECTED (la pasarela rechazó los datos)
-   * o PAYMENT_GATEWAY_UNAVAILABLE (timeout, 5xx o respuesta inválida: no se sabe si cobró).
-   */
-  charge(request: ChargeRequest): ResultAsync<PaymentResult, DomainError>;
-  getTransaction(
-    gatewayTransactionId: string,
-  ): ResultAsync<PaymentResult | null, DomainError>;
-  findByReference(
-    reference: string,
-  ): ResultAsync<PaymentResult | null, DomainError>;
-}
-
-export interface ReferenceGenerator {
-  /** Número de transacción visible para el cliente, p. ej. TX-8F2K91QZ. */
-  next(): string;
 }

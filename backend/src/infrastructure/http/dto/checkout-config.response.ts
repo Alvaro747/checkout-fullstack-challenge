@@ -1,49 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { CheckoutConfig } from '../../../application/get-checkout-config';
-import { CURRENCY, Customer, Product } from '../../../domain/models';
-import { maskEmail, maskPhone } from '../mask';
-
-export class CustomerResponse {
-  @ApiProperty({ format: 'uuid' })
-  id!: string;
-
-  @ApiProperty({ example: 'a**@correo.co', description: 'Enmascarado.' })
-  email!: string;
-
-  @ApiProperty({ example: 'Ana Gómez' })
-  fullName!: string;
-
-  @ApiProperty({ example: '******4567', description: 'Enmascarado.' })
-  phoneNumber!: string;
-
-  static from(customer: Customer): CustomerResponse {
-    return Object.assign(new CustomerResponse(), {
-      id: customer.id,
-      email: maskEmail(customer.email),
-      fullName: customer.fullName,
-      phoneNumber: maskPhone(customer.phoneNumber),
-    });
-  }
-}
-
-export class StockResponse {
-  @ApiProperty({ format: 'uuid' })
-  productId!: string;
-
-  @ApiProperty({ type: 'integer', minimum: 0, example: 12 })
-  stock!: number;
-
-  @ApiProperty({ example: true, description: 'false cuando stock es 0.' })
-  available!: boolean;
-
-  static from(product: Product): StockResponse {
-    return Object.assign(new StockResponse(), {
-      productId: product.id,
-      stock: product.stock,
-      available: product.stock > 0,
-    });
-  }
-}
+import { CURRENCY } from '../../../domain/money';
 
 class FeesResponse {
   @ApiProperty({ type: 'integer', example: 300_000 })

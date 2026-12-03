@@ -9,7 +9,7 @@ import {
   Min,
 } from 'class-validator';
 
-export const MAX_INSTALLMENTS = 36;
+const MAX_INSTALLMENTS = 36;
 
 /**
  * Cuerpo de POST /transactions/:id/payment. La tarjeta NUNCA llega aquí:

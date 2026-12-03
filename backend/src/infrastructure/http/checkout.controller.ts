@@ -2,7 +2,7 @@ import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { GetCheckoutConfig } from '../../application/get-checkout-config';
 import { ApiErrors } from './api-docs';
-import { CheckoutConfigResponse } from './dto/misc.response';
+import { CheckoutConfigResponse } from './dto/checkout-config.response';
 import { unwrapOrThrow } from './errors';
 
 @ApiTags('Checkout')

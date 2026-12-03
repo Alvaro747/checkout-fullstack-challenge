@@ -6,14 +6,14 @@ import {
   productNotFound,
   transactionNotFound,
 } from '../domain/errors';
-import { ensurePayable, ensureStock, Transaction } from '../domain/models';
+import { ensureStock } from '../domain/product';
+import { ensurePayable, Transaction } from '../domain/transaction';
+import type { PaymentGateway, PaymentResult } from '../domain/payment-gateway';
 import type {
   CustomerRepository,
-  PaymentGateway,
-  PaymentResult,
   ProductRepository,
   TransactionRepository,
-} from '../domain/ports';
+} from '../domain/repositories';
 import {
   DATA_REJECTED_MESSAGE,
   NO_CHARGE_MESSAGE,

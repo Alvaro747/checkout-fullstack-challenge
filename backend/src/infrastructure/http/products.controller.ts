@@ -7,7 +7,7 @@ import {
 } from '@nestjs/swagger';
 import { GetProduct, GetProducts } from '../../application/queries';
 import { ApiErrors, RATE_LIMIT_HEADERS } from './api-docs';
-import { StockResponse } from './dto/misc.response';
+import { StockResponse } from './dto/stock.response';
 import { ProductResponse } from './dto/product.response';
 import { unwrapOrThrow } from './errors';
 import { UuidParam } from './validation';

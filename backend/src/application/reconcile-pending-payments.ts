@@ -1,6 +1,6 @@
 import { okAsync, ResultAsync } from 'neverthrow';
 import type { DomainError } from '../domain/errors';
-import type { TransactionRepository } from '../domain/ports';
+import type { TransactionRepository } from '../domain/repositories';
 import type { SyncPaymentStatus } from './sync-payment-status';
 
 /** Cuántas transacciones se revisan por ronda: acota las llamadas a la pasarela. */

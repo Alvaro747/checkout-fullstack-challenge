@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { CURRENCY, Product } from '../../../domain/models';
+import { CURRENCY } from '../../../domain/money';
+import { Product } from '../../../domain/product';
 
 /** Lo que la API devuelve de un producto. Se documenta en Swagger con ejemplos reales del seed. */
 export class ProductResponse {

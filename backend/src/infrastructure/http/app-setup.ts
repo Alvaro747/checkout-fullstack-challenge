@@ -6,8 +6,8 @@ import { ERROR_CATALOG, ERROR_CODES } from './error-catalog';
 import { HttpExceptionFilter } from './http-exception.filter';
 import { validationException } from './validation';
 
-export const API_PREFIX = 'api/v1';
-export const DOCS_PATH = 'api/docs';
+const API_PREFIX = 'api/v1';
+const DOCS_PATH = 'api/docs';
 
 const errorTable = ERROR_CODES.map(
   (code) =>

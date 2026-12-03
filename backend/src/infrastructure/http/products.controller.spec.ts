@@ -1,8 +1,8 @@
 import { HttpException } from '@nestjs/common';
 import { okAsync } from 'neverthrow';
 import { GetProduct, GetProducts } from '../../application/queries';
-import type { Product } from '../../domain/models';
-import type { ProductRepository } from '../../domain/ports';
+import type { Product } from '../../domain/product';
+import type { ProductRepository } from '../../domain/repositories';
 import { ProductsController } from './products.controller';
 
 const grinder: Product = {
