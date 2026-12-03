@@ -1,11 +1,8 @@
-import { es } from '../i18n/messages';
+import { es } from '../i18n/es';
 import { delivery, departments } from '../test/fixtures';
 import {
-  citiesOf,
   normalizeSpaces,
   phoneDigits,
-  placeLabel,
-  searchKey,
   toTransactionBody,
   validateDelivery,
   type DeliveryForm,
@@ -73,26 +70,6 @@ describe('validateDelivery', () => {
         departments,
       ),
     ).toEqual({});
-  });
-});
-
-describe('places', () => {
-  it('lists the cities of a department', () => {
-    expect(citiesOf(departments, 'Antioquia')).toEqual([
-      'Medellín',
-      'Envigado',
-    ]);
-    expect(citiesOf(departments, 'Narnia')).toEqual([]);
-  });
-
-  it('searches without accents or case', () => {
-    expect(searchKey('  Bogotá, D.C. ')).toBe('bogota, d.c.');
-    expect(searchKey('MEDELLÍN')).toBe(searchKey('medellin'));
-  });
-
-  it('does not repeat Bogotá in the label', () => {
-    expect(placeLabel('Medellín', 'Antioquia')).toBe('Medellín, Antioquia');
-    expect(placeLabel('Bogotá, D.C.', 'Bogotá, D.C.')).toBe('Bogotá, D.C.');
   });
 });
 

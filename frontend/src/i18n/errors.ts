@@ -1,5 +1,5 @@
 import type { AppError } from '../types';
-import type { MessageKey } from './messages';
+import type { MessageKey } from './es';
 import type { Params } from '.';
 
 /** Texto para mostrar de un error del catálogo, en el idioma actual. */

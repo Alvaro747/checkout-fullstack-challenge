@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { filterOptions } from '../../utils/delivery';
+import { filterOptions } from '../../utils/places';
 import { Combobox } from './Combobox';
 
 const OPTIONS = [

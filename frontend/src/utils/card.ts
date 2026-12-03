@@ -1,4 +1,4 @@
-import type { MessageKey } from '../i18n/messages';
+import type { MessageKey } from '../i18n';
 
 /**
  * Reglas de la tarjeta: funciones puras, sin React ni red.
@@ -18,7 +18,7 @@ export interface CardForm {
 /** Cada error es una clave de texto (i18n). */
 export type CardErrors = Partial<Record<keyof CardForm, MessageKey>>;
 
-export const MAX_INSTALLMENTS = 36;
+const MAX_INSTALLMENTS = 36;
 const HOLDER = /^[A-Za-zÀ-ÖØ-öø-ÿ' .-]+$/;
 
 export const digitsOnly = (value: string): string => value.replace(/\D/g, '');
@@ -62,6 +62,14 @@ export function isValidLuhn(number: string): boolean {
   return sum % 10 === 0;
 }
 
+/** Vista previa: lo escrito más relleno con puntos, en grupos de 4 («4242 •••• •••• ••••»). */
+export function previewNumber(value: string): string {
+  const digits = digitsOnly(value);
+  return digits
+    .padEnd(Math.max(16, digits.length), '•')
+    .replace(/(.{4})(?=.)/g, '$1 ');
+}
+
 /** «4242424242424242» → «4242 4242 4242 4242». */
 export function formatCardNumber(value: string): string {
   const digits = digitsOnly(value).slice(0, maxCardLength(detectBrand(value)));
@@ -88,8 +96,12 @@ export function parseExpiry(
 export const lastFour = (number: string): string =>
   digitsOnly(number).slice(-4);
 
-export const maskedNumber = (brand: CardBrand | null, last4: string): string =>
-  `${brand ?? 'Tarjeta'} •••• ${last4}`;
+/** «VISA •••• 4242»; sin marca conocida usa el texto genérico (traducido) que se le pase. */
+export const maskedCard = (
+  brand: string | null,
+  last4: string,
+  fallback: string,
+): string => `${brand ?? fallback} •••• ${last4}`;
 
 function numberError(number: string): MessageKey | undefined {
   const digits = digitsOnly(number);

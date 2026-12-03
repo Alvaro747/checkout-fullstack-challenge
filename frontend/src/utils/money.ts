@@ -11,12 +11,19 @@ export interface Fees {
   deliveryFeeInCents: number;
 }
 
+export interface OrderTotals {
+  productAmountInCents: number;
+  baseFeeInCents: number;
+  deliveryFeeInCents: number;
+  totalAmountInCents: number;
+}
+
 /** Solo para mostrar el resumen: el monto que se cobra lo calcula el backend. */
 export function orderTotals(
   priceInCents: number,
   quantity: number,
   fees: Fees,
-) {
+): OrderTotals {
   const productAmountInCents = priceInCents * quantity;
   return {
     productAmountInCents,

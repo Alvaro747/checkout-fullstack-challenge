@@ -6,7 +6,8 @@ import {
   saveLanguage,
   translate,
 } from '.';
-import { en, es } from './messages';
+import { en } from './en';
+import { es } from './es';
 
 describe('translate', () => {
   it('replaces parameters and picks singular or plural', () => {

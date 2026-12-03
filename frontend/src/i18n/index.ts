@@ -1,12 +1,12 @@
 import { useCallback } from 'react';
 import { useAppSelector } from '../store';
-import { en, es, type MessageKey } from './messages';
+import { en } from './en';
+import { es, type MessageKey } from './es';
 
 export type Language = 'es' | 'en';
 export type { MessageKey };
 export type Params = Record<string, string | number>;
 
-export const LANGUAGES: Language[] = ['es', 'en'];
 export const LANGUAGE_STORAGE_KEY = 'molienda.language';
 const DICTIONARIES: Record<Language, Record<MessageKey, string>> = { es, en };
 const LOCALES: Record<Language, string> = { es: 'es-CO', en: 'en-US' };
