@@ -3,8 +3,8 @@ import { paymentGatewayUnavailable, persistenceError } from '../domain/errors';
 import { CreateTransaction } from './create-transaction';
 import {
   ABANDONED_PAYMENT_AFTER_MS,
-  GetTransactionStatus,
-} from './get-transaction-status';
+  SyncPaymentStatus,
+} from './sync-payment-status';
 import { NO_CHARGE_MESSAGE } from './payment-outcome';
 import {
   aCheckout,
@@ -42,7 +42,7 @@ const setup = async ({
   tx.gatewayTransactionId = gatewayId;
 
   let now = new Date(STARTED_AT.getTime() + 3_000);
-  const useCase = new GetTransactionStatus(transactions, gateway, () => now);
+  const useCase = new SyncPaymentStatus(transactions, gateway, () => now);
   return {
     store,
     product,
@@ -54,7 +54,7 @@ const setup = async ({
   };
 };
 
-describe('GetTransactionStatus', () => {
+describe('SyncPaymentStatus', () => {
   it('fails with TRANSACTION_NOT_FOUND for an unknown id', async () => {
     const { useCase } = await setup();
     const missing = '00000000-0000-4000-8000-999999999999';

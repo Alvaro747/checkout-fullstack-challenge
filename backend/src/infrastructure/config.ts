@@ -15,6 +15,8 @@ import {
 export interface AppConfig {
   port: number;
   trustProxyHops: number;
+  /** Cada cuánto el servidor cierra los pagos pendientes; 0 lo desactiva (tests). */
+  reconcileIntervalMs: number;
   databaseUrl: string;
   payment: {
     apiUrl: string;
@@ -51,6 +53,18 @@ class EnvironmentVariables {
   @Min(0, { message: 'TRUST_PROXY_HOPS debe ser mayor o igual a 0' })
   @Max(5, { message: 'TRUST_PROXY_HOPS debe ser menor o igual a 5' })
   TRUST_PROXY_HOPS: number = 0;
+
+  /** Cada cuánto se cierran en el servidor los pagos pendientes. 0 lo desactiva. */
+  @IsOptional()
+  @ToNumber()
+  @IsInt({ message: 'PAYMENT_RECONCILE_INTERVAL_MS debe ser un entero' })
+  @Min(0, {
+    message: 'PAYMENT_RECONCILE_INTERVAL_MS debe ser mayor o igual a 0',
+  })
+  @Max(60_000, {
+    message: 'PAYMENT_RECONCILE_INTERVAL_MS debe ser menor o igual a 60000',
+  })
+  PAYMENT_RECONCILE_INTERVAL_MS: number = 3000;
 
   @IsNotEmpty(required('DATABASE_URL'))
   @Matches(/^postgres(ql)?:\/\//, {
@@ -120,6 +134,7 @@ export function validateEnv(env: Record<string, unknown>): AppConfig {
   return {
     port: vars.PORT ?? 3000,
     trustProxyHops: vars.TRUST_PROXY_HOPS ?? 0,
+    reconcileIntervalMs: vars.PAYMENT_RECONCILE_INTERVAL_MS ?? 3000,
     databaseUrl: vars.DATABASE_URL,
     payment: {
       apiUrl: vars.PAYMENT_API_URL.replace(/\/+$/, ''),

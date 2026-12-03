@@ -2,10 +2,13 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
 import { CreateTransaction } from './application/create-transaction';
 import { GetCheckoutConfig } from './application/get-checkout-config';
-import { GetTransactionStatus } from './application/get-transaction-status';
+import { GetTransaction } from './application/get-transaction';
+import { ReconcilePendingPayments } from './application/reconcile-pending-payments';
+import { SyncPaymentStatus } from './application/sync-payment-status';
 import { PayTransaction } from './application/pay-transaction';
 import {
   GetCustomer,
@@ -33,6 +36,7 @@ import { PrismaCustomerRepository } from './infrastructure/database/prisma-custo
 import { PrismaDeliveryRepository } from './infrastructure/database/prisma-delivery.repository';
 import { PrismaProductRepository } from './infrastructure/database/prisma-product.repository';
 import { PrismaTransactionRepository } from './infrastructure/database/prisma-transaction.repository';
+import { PaymentReconcilerJob } from './infrastructure/jobs/payment-reconciler.job';
 import { LocationsController } from './infrastructure/http/locations.controller';
 import { CheckoutController } from './infrastructure/http/checkout.controller';
 import {
@@ -58,6 +62,7 @@ const fees = (config: Config) => config.get('fees', { infer: true });
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     LoggerModule.forRoot(loggerParams()),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    ScheduleModule.forRoot(),
     DatabaseModule,
   ],
   controllers: [
@@ -152,13 +157,28 @@ const fees = (config: Config) => config.get('fees', { infer: true });
       ],
     },
     {
-      provide: GetTransactionStatus,
+      provide: GetTransaction,
+      useFactory: (transactions: TransactionRepository) =>
+        new GetTransaction(transactions),
+      inject: [TRANSACTION_REPOSITORY],
+    },
+    {
+      provide: SyncPaymentStatus,
       useFactory: (
         transactions: TransactionRepository,
         gateway: PaymentGateway,
-      ) => new GetTransactionStatus(transactions, gateway),
+      ) => new SyncPaymentStatus(transactions, gateway),
       inject: [TRANSACTION_REPOSITORY, PAYMENT_GATEWAY],
     },
+    {
+      provide: ReconcilePendingPayments,
+      useFactory: (
+        transactions: TransactionRepository,
+        sync: SyncPaymentStatus,
+      ) => new ReconcilePendingPayments(transactions, sync),
+      inject: [TRANSACTION_REPOSITORY, SyncPaymentStatus],
+    },
+    PaymentReconcilerJob,
   ],
 })
 export class AppModule {}

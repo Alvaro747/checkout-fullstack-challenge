@@ -173,6 +173,25 @@ describe('Prisma repositories (PostgreSQL)', () => {
     });
   });
 
+  it('lists only the payments that were sent and are still PENDING, oldest first', async () => {
+    const notSent = await createPending();
+    const first = await createPending();
+    const second = await createPending();
+    const closed = await createPending();
+    for (const tx of [first, second, closed]) {
+      (await transactions.startPayment(tx.id))._unsafeUnwrap();
+    }
+    (await transactions.finalize(closed.id, 'DECLINED', null))._unsafeUnwrap();
+
+    const ids = (await transactions.findAwaitingPayment(10))._unsafeUnwrap();
+
+    expect(ids).toEqual([first.id, second.id]);
+    expect(ids).not.toContain(notSent.id);
+    expect((await transactions.findAwaitingPayment(1))._unsafeUnwrap()).toEqual(
+      [first.id],
+    );
+  });
+
   it('saves the gateway id and the visible card data', async () => {
     const tx = await createPending();
 

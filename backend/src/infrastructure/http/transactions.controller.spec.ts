@@ -2,7 +2,9 @@ import { HttpException } from '@nestjs/common';
 import { okAsync } from 'neverthrow';
 import { CreateTransaction } from '../../application/create-transaction';
 import { GetCheckoutConfig } from '../../application/get-checkout-config';
-import { GetTransactionStatus } from '../../application/get-transaction-status';
+import { GetTransaction } from '../../application/get-transaction';
+import { ReconcilePendingPayments } from '../../application/reconcile-pending-payments';
+import { SyncPaymentStatus } from '../../application/sync-payment-status';
 import { PayTransaction } from '../../application/pay-transaction';
 import {
   GetCustomer,
@@ -57,7 +59,11 @@ const setup = () => {
         FEES,
       ),
       new PayTransaction(transactions, products, customers, gateway),
-      new GetTransactionStatus(transactions, gateway),
+      new GetTransaction(transactions),
+    ),
+    reconcile: new ReconcilePendingPayments(
+      transactions,
+      new SyncPaymentStatus(transactions, gateway),
     ),
     checkout: new CheckoutController(new GetCheckoutConfig(gateway, FEES)),
     customers: new CustomersController(new GetCustomer(customers)),
@@ -128,8 +134,8 @@ describe('TransactionsController', () => {
     });
   });
 
-  it('pays (202 flow), then polling closes it as APPROVED with the card data', async () => {
-    const { product, gateway, transactions, store } = setup();
+  it('pays (202 flow); the GET only reads, and the server closes it as APPROVED', async () => {
+    const { product, gateway, transactions, store, reconcile } = setup();
     const created = await transactions.create(aCheckout(product.id));
 
     const paid = await transactions.pay(created.id, payment);
@@ -137,6 +143,13 @@ describe('TransactionsController', () => {
 
     gateway.lookupReply = () =>
       okAsync(gateway.payment({ status: 'APPROVED' }));
+    // Consultar no cambia nada: el GET es seguro.
+    expect(await transactions.status(created.id)).toMatchObject({
+      status: 'PENDING',
+    });
+    expect(store.products.get(product.id)!.stock).toBe(5);
+
+    await reconcile.execute();
     const final = await transactions.status(created.id);
 
     expect(final).toMatchObject({

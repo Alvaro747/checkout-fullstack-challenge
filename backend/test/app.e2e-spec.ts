@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { okAsync } from 'neverthrow';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { PaymentReconcilerJob } from '../src/infrastructure/jobs/payment-reconciler.job';
 import { AppModule } from '../src/app.module';
 import {
   aProduct,
@@ -158,7 +159,7 @@ describe('API (e2e)', () => {
         }),
       ));
 
-  it('full purchase: create → pay (202) → poll until APPROVED → stock updated', async () => {
+  it('full purchase: create → pay (202) → the server closes it → GET shows APPROVED and stock updated', async () => {
     const created = await http()
       .post('/api/v1/transactions')
       .send(checkoutBody())
@@ -182,6 +183,13 @@ describe('API (e2e)', () => {
 
     gateway.lookupReply = () =>
       okAsync(gateway.payment({ status: 'APPROVED' }));
+    // El GET solo lee: mientras el servidor no haga su ronda, sigue PENDING.
+    await http()
+      .get(`/api/v1/transactions/${tx.id}`)
+      .expect(200)
+      .expect((res) => expect(res.body).toMatchObject({ status: 'PENDING' }));
+
+    expect(await app.get(PaymentReconcilerJob).runOnce()).toBe(true);
     const final = await http().get(`/api/v1/transactions/${tx.id}`).expect(200);
     expect(final.body).toMatchObject({
       status: 'APPROVED',
