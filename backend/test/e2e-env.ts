@@ -11,4 +11,6 @@ Object.assign(process.env, {
   PAYMENT_INTEGRITY_KEY: 'test_integrity',
   BASE_FEE_IN_CENTS: '300000',
   DELIVERY_FEE_IN_CENTS: '1000000',
+  // Sin intervalo: los tests ejecutan la ronda de cierre a mano, de forma determinista.
+  PAYMENT_RECONCILE_INTERVAL_MS: '0',
 });

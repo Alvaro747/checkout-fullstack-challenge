@@ -15,10 +15,12 @@ import { NO_CHARGE_MESSAGE, recordPayment } from './payment-outcome';
 export const ABANDONED_PAYMENT_AFTER_MS = 2 * 60 * 1000;
 
 /**
- * Lo consulta el front cada pocos segundos (polling). Si la transacción está PENDING con el cobro
- * iniciado, le pregunta a la pasarela y, si ya hay resultado, la cierra (paso 5.3 del PDF).
+ * Sincroniza una transacción con la pasarela: si está PENDING con el cobro iniciado, consulta
+ * el resultado y, si ya lo hay, la cierra (paso 5.3 del PDF: estado, stock y entrega).
+ * Lo ejecuta el servidor (ReconcilePendingPayments), no el front: así la compra se cierra
+ * aunque el cliente cierre la pestaña.
  */
-export class GetTransactionStatus {
+export class SyncPaymentStatus {
   constructor(
     private readonly transactions: TransactionRepository,
     private readonly gateway: PaymentGateway,

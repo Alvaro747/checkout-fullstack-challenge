@@ -156,6 +156,19 @@ export class InMemoryTransactions implements TransactionRepository {
     );
   }
 
+  findAwaitingPayment(limit: number) {
+    return this.store.guard('transactions.findAwaitingPayment', () =>
+      [...this.store.transactions.values()]
+        .filter((tx) => tx.status === 'PENDING' && tx.paymentStartedAt)
+        .sort(
+          (a, b) =>
+            a.paymentStartedAt!.getTime() - b.paymentStartedAt!.getTime(),
+        )
+        .slice(0, limit)
+        .map((tx) => tx.id),
+    );
+  }
+
   startPayment(id: string) {
     return this.store.guard('transactions.startPayment', () => {
       const tx = this.store.transactions.get(id);

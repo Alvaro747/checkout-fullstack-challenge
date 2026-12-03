@@ -11,7 +11,7 @@ export const DATA_REJECTED_MESSAGE =
 /**
  * Registra lo que respondió la pasarela: guarda el id del cobro (si aún no estaba)
  * y, si el resultado ya es final, cierra la transacción (estado, stock y entrega).
- * Lo comparten PayTransaction y GetTransactionStatus.
+ * Lo comparten PayTransaction y SyncPaymentStatus.
  */
 export const recordPayment = (
   transactions: TransactionRepository,

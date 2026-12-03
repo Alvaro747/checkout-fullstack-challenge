@@ -9,7 +9,7 @@ import {
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CreateTransaction } from '../../application/create-transaction';
-import { GetTransactionStatus } from '../../application/get-transaction-status';
+import { GetTransaction } from '../../application/get-transaction';
 import { PayTransaction } from '../../application/pay-transaction';
 import { ApiErrors } from './api-docs';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
@@ -33,7 +33,7 @@ export class TransactionsController {
   constructor(
     private readonly createTransaction: CreateTransaction,
     private readonly payTransaction: PayTransaction,
-    private readonly getTransactionStatus: GetTransactionStatus,
+    private readonly getTransaction: GetTransaction,
   ) {}
 
   @Post()
@@ -107,9 +107,10 @@ export class TransactionsController {
   @ApiOperation({
     summary: 'Estado de la transacción (polling)',
     description:
-      'Si el cobro está en curso, consulta a la pasarela y, si ya hay resultado, cierra la transacción: ' +
-      'APPROVED descuenta el stock y asigna la entrega; DECLINED, VOIDED o ERROR la cancelan. ' +
-      'Es idempotente: consultarla varias veces nunca descuenta el stock dos veces.',
+      'Solo lectura: no cambia nada. El servidor cierra los pagos en segundo plano cada pocos ' +
+      'segundos (consulta la pasarela; APPROVED descuenta el stock y asigna la entrega; DECLINED, ' +
+      'VOIDED o ERROR la cancelan), así la compra termina aunque el cliente cierre la pestaña. ' +
+      'El front consulta este endpoint hasta ver un estado final.',
   })
   @ApiParam(ID_PARAM)
   @ApiOkResponse({ type: TransactionResponse })
@@ -117,7 +118,7 @@ export class TransactionsController {
   async status(
     @Param('id', UuidParam('id')) id: string,
   ): Promise<TransactionResponse> {
-    const tx = unwrapOrThrow(await this.getTransactionStatus.execute(id));
+    const tx = unwrapOrThrow(await this.getTransaction.execute(id));
     return TransactionResponse.from(tx);
   }
 }

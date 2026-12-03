@@ -78,6 +78,11 @@ export interface TransactionRepository {
   createPending(data: NewTransaction): ResultAsync<Transaction, DomainError>;
   findById(id: string): ResultAsync<Transaction | null, DomainError>;
   /**
+   * Ids de las transacciones PENDING con el cobro ya enviado (esperan resultado de la pasarela),
+   * las más antiguas primero.
+   */
+  findAwaitingPayment(limit: number): ResultAsync<string[], DomainError>;
+  /**
    * Marca el inicio del cobro con un UPDATE condicional (status = PENDING y sin cobro iniciado).
    * Devuelve false si otra petición ya lo inició: así nunca se cobra dos veces.
    */

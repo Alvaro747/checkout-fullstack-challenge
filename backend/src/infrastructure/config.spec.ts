@@ -16,6 +16,7 @@ describe('validateEnv', () => {
     expect(validateEnv(validEnv)).toEqual({
       port: 4000,
       trustProxyHops: 0,
+      reconcileIntervalMs: 3000,
       databaseUrl: 'postgresql://user:pass@localhost:5432/db',
       payment: {
         apiUrl: 'https://sandbox.example.com/v1',
@@ -44,6 +45,16 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...validEnv, TRUST_PROXY_HOPS: '-1' })).toThrow(
       'TRUST_PROXY_HOPS debe ser mayor o igual a 0',
     );
+  });
+
+  it('reads PAYMENT_RECONCILE_INTERVAL_MS (0 disables it) and rejects invalid values', () => {
+    expect(
+      validateEnv({ ...validEnv, PAYMENT_RECONCILE_INTERVAL_MS: '0' })
+        .reconcileIntervalMs,
+    ).toBe(0);
+    expect(() =>
+      validateEnv({ ...validEnv, PAYMENT_RECONCILE_INTERVAL_MS: '120000' }),
+    ).toThrow('PAYMENT_RECONCILE_INTERVAL_MS debe ser menor o igual a 60000');
   });
 
   it('rejects an out-of-range PORT', () => {

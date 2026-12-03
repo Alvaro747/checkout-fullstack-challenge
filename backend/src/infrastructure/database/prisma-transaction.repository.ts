@@ -73,6 +73,19 @@ export class PrismaTransactionRepository implements TransactionRepository {
     ).map((row) => (row ? toTransaction(row) : null));
   }
 
+  findAwaitingPayment(limit: number): ResultAsync<string[], DomainError> {
+    return fromPrisma(
+      this.logger,
+      'transactions.findAwaitingPayment',
+      this.prisma.transaction.findMany({
+        where: { status: 'PENDING', paymentStartedAt: { not: null } },
+        orderBy: { paymentStartedAt: 'asc' },
+        take: limit,
+        select: { id: true },
+      }),
+    ).map((rows) => rows.map((row) => row.id));
+  }
+
   startPayment(id: string): ResultAsync<boolean, DomainError> {
     // UPDATE condicional: solo una petición puede pasar de "sin cobro" a "cobro iniciado".
     return fromPrisma(
