@@ -7,12 +7,13 @@ import { CheckoutStack } from '../lib/checkout-stack';
  * Verifica sobre la plantilla generada (sin desplegar nada) las decisiones de seguridad
  * y de costo de la infraestructura.
  */
-const synth = (siteDirectory = '/no/existe') => {
+const synth = (siteDirectory = '/no/existe', docsDirectory?: string) => {
   const app = new App();
   const stack = new CheckoutStack(app, 'TestStack', {
     env: { account: '123456789012', region: 'us-east-1' },
     paymentGatewayOrigin: 'https://sandbox.example.com',
     siteDirectory,
+    docsDirectory,
   });
   return Template.fromStack(stack);
 };
@@ -179,5 +180,19 @@ describe('CheckoutStack', () => {
       SystemMetadata: { 'cache-control': 'no-cache' },
       DistributionPaths: ['/*'],
     });
+  });
+
+  it('publishes the architecture docs under /docs/ on the same domain', () => {
+    const withDocs = synth(
+      path.join(__dirname, '../placeholder'),
+      path.join(__dirname, '../../docs'),
+    );
+    withDocs.resourceCountIs('Custom::CDKBucketDeployment', 3);
+    withDocs.hasResourceProperties('Custom::CDKBucketDeployment', {
+      DestinationBucketKeyPrefix: 'docs/',
+      SystemMetadata: { 'cache-control': 'no-cache' },
+      DistributionPaths: ['/docs/*'],
+    });
+    withDocs.hasOutput('ArchitectureUrl', {});
   });
 });

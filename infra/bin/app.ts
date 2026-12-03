@@ -20,5 +20,6 @@ new CheckoutStack(app, 'CheckoutStack', {
   },
   paymentGatewayOrigin,
   siteDirectory: path.join(__dirname, '../../frontend/dist'),
+  docsDirectory: path.join(__dirname, '../../docs'),
   description: 'Checkout FullStack Challenge: SPA (S3 + CloudFront), API (EC2) y PostgreSQL (RDS)',
 });
