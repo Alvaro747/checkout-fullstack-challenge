@@ -10,6 +10,7 @@ SPA móvil para comprar un producto con tarjeta de crédito a través de una pas
 | **API** | https://d2mwssdkhe0cnx.cloudfront.net/api/v1 |
 | **Swagger** (documentación interactiva) | https://d2mwssdkhe0cnx.cloudfront.net/api/docs |
 | **OpenAPI JSON** (se importa directo en Postman) | https://d2mwssdkhe0cnx.cloudfront.net/api/docs-json |
+| **Documento de arquitectura** (pantallas, sistema de diseño, estados, errores y decisiones) | https://d2mwssdkhe0cnx.cloudfront.net/docs/arquitectura.html |
 
 **Tarjetas del sandbox:** `4242 4242 4242 4242` → aprobada · `4111 1111 1111 1111` → rechazada. Sirve cualquier fecha futura y cualquier CVC de 3 dígitos.
 
@@ -26,15 +27,17 @@ SPA móvil para comprar un producto con tarjeta de crédito a través de una pas
 7. [API](#api)
 8. [Decisiones de negocio](#decisiones-de-negocio)
 9. [Frontend](#frontend)
-10. [Seguridad](#seguridad)
-11. [Logs y trazabilidad](#logs-y-trazabilidad)
-12. [Tests y cobertura](#tests-y-cobertura)
-13. [Correr el proyecto localmente](#correr-el-proyecto-localmente)
-14. [Despliegue](#despliegue)
-15. [Estructura del repositorio](#estructura-del-repositorio)
-16. [Uso de IA](#uso-de-ia)
+10. [CSS](#css)
+11. [Clean code](#clean-code)
+12. [Seguridad](#seguridad)
+13. [Logs y trazabilidad](#logs-y-trazabilidad)
+14. [Tests y cobertura](#tests-y-cobertura)
+15. [Correr el proyecto localmente](#correr-el-proyecto-localmente)
+16. [Despliegue](#despliegue)
+17. [Estructura del repositorio](#estructura-del-repositorio)
+18. [Uso de IA](#uso-de-ia)
 
-El diseño completo (pantallas, sistema de diseño, estados, catálogo de errores y decisiones) está en [`docs/arquitectura.html`](docs/arquitectura.html): descárgalo y ábrelo en el navegador.
+El diseño completo (pantallas, sistema de diseño, estados, catálogo de errores y decisiones) está publicado en **[https://d2mwssdkhe0cnx.cloudfront.net/docs/arquitectura.html](https://d2mwssdkhe0cnx.cloudfront.net/docs/arquitectura.html)** (fuente: [`docs/arquitectura.html`](docs/arquitectura.html)).
 
 ---
 
@@ -52,7 +55,7 @@ El diseño completo (pantallas, sistema de diseño, estados, catálogo de errore
 2. **Tarjeta y entrega:** un modal valida la tarjeta (Luhn, vencimiento, CVC), detecta VISA o MasterCard y muestra su logo. Después pide los datos de entrega.
 3. **Resumen:** un Backdrop de Material con el producto, la tarifa base y el envío. Al pagar, la transacción se crea en PENDING y se cobra.
 4. **Estado final:** aprobado, rechazado o error. Siempre dice si hubo cobro.
-5. **Producto:** vuelve con el stock recargado desde la API y un aviso de compra confirmada.
+5. **Producto:** tras un pago aprobado, vuelve solo al producto a los 10 segundos (o al pulsar «Volver al producto»), con el stock recargado desde la API y un aviso de compra confirmada.
 
 Si el usuario recarga la página en cualquier paso, la app retoma donde iba.
 
@@ -260,6 +263,11 @@ Prefijo `/api/v1`. **Swagger:** https://d2mwssdkhe0cnx.cloudfront.net/api/docs. 
 | — | `GET /locations` | Departamentos y municipios de Colombia (DIVIPOLA del DANE) |
 | — | `GET /health` | Estado de la API y de la base de datos |
 
+**Por qué estos verbos:**
+- **GET** solo lee y es seguro: consultar una transacción no cambia nada, porque el cierre del pago lo hace el servidor en segundo plano.
+- **POST** crea (`/transactions`, 201) o inicia una acción que no es idempotente (`/payment`, 202 Accepted, porque el resultado llega después).
+- **Clientes y entregas son de solo lectura.** Se crean dentro de la transacción y la entrega cambia de estado según el pago. Exponer `PUT` o `PATCH` sin autenticación permitiría que cualquiera modificara los datos de otra persona.
+
 **Validaciones de la vida real:**
 - **Se rechaza cualquier campo no declarado**, como un precio o un número de tarjeta enviado por error.
 - **La cantidad va de 1 a 10** y nunca puede superar el stock (409).
@@ -293,9 +301,16 @@ Prefijo `/api/v1`. **Swagger:** https://d2mwssdkhe0cnx.cloudfront.net/api/docs. 
   - un modal (bottom sheet en móvil) con la tarjeta y la entrega;
   - el resumen como **Backdrop de Material**;
   - la pantalla de resultado, con polling.
-- **Resiliente a recargas:** en `localStorage` solo se guarda el progreso no sensible (paso, producto, cantidad, entrega, marca y últimos 4, transacción).
-  - Si se recarga durante el pago, retoma el polling.
-  - Si se recarga antes, vuelve a pedir la tarjeta con la entrega ya llena.
+- **Resiliente a recargas:** el progreso se guarda en **`sessionStorage`**: paso, producto, cantidad, entrega, marca y últimos 4, y transacción.
+  - Sobrevive a la recarga (lo que pide la prueba) y se borra al cerrar la pestaña, así nombre, email, celular y dirección no quedan en el navegador.
+  - Si se recarga durante el pago, retoma el polling. Si se cierra la pestaña, la compra igual termina, porque la cierra el servidor.
+  - Si se recarga antes de pagar, vuelve a pedir la tarjeta con la entrega ya llena.
+- **Español e inglés (i18n):**
+  - Diccionarios tipados: si falta una traducción, el proyecto no compila. Soporta plurales («1 cuota», «3 cuotas»).
+  - El idioma se detecta del navegador, se cambia con el botón ES/EN y se recuerda. El `lang` del HTML y el título de la pestaña lo siguen.
+  - En inglés el botón dice literalmente **«Pay with credit card»**, como en el enunciado.
+  - Los errores se muestran por su `code` del catálogo, nunca con el texto crudo de la API.
+  - El nombre y la descripción de los productos vienen del catálogo, en español.
 - **Sin cobros dobles:** el botón se bloquea mientras se envía. Si el cobro ya salió (doble clic, otra pestaña, recarga), la app solo consulta el estado.
 - **Cada error tiene su respuesta en la UI:**
   - stock agotado → ajusta la cantidad;
@@ -311,8 +326,36 @@ Prefijo `/api/v1`. **Swagger:** https://d2mwssdkhe0cnx.cloudfront.net/api/docs. 
 
 ---
 
+## CSS
+
+Sin frameworks de UI ni de CSS: **un solo sistema de diseño propio** en `frontend/src/styles/`.
+- **Tokens en variables CSS** (`tokens.css`): colores, tipografías (Bricolage Grotesque, Manrope e IBM Plex Mono con cifras tabulares), escala de espacios en múltiplos de 4, radios y sombras.
+- **Grid** para el catálogo (el destacado ocupa 2 columnas para que ninguno quede solo, en móvil y en escritorio), los formularios en 2 o 3 columnas y el layout de escritorio del producto.
+- **Flexbox** para barras, filas etiqueta–valor, el selector de cantidad y los apilados.
+- **Mobile first** con un solo punto de quiebre (768 px), `dvh` y `env(safe-area-inset-*)` para el notch y la barra del navegador, y `:has()` para el espacio del logo en el campo de la tarjeta.
+- **Componentes hechos a mano:**
+  - bottom sheet con `position: sticky` para el botón;
+  - Backdrop de Material con capa trasera y frontal;
+  - vista previa de la tarjeta que cambia de color según la marca;
+  - combobox con lista flotante;
+  - pantalla de espera con anillos animados;
+  - skeletons de carga.
+- **Animaciones con propósito** (entrada escalonada del catálogo, aparición del modal, pulso de la espera y resaltado del stock al volver), todas apagadas con `prefers-reduced-motion`.
+- **Accesibilidad visual:** foco visible, contraste alto (texto negro sobre el verde de los botones, ≈ 11:1) y áreas táctiles de 44 px.
+
+## Clean code
+
+- **TypeScript estricto** en los tres proyectos (`strict`, `noUncheckedIndexedAccess` en el front) y ESLint con reglas que usan tipos, sin advertencias. Prettier en todo.
+- **Responsabilidad única por capa:**
+  - backend: dominio puro, casos de uso y adaptadores;
+  - frontend: los componentes muestran, los thunks orquestan, los servicios hablan con la red y las reglas viven en funciones puras (`utils/`).
+- **Errores como datos:** catálogo único de códigos, `Result` en vez de excepciones en el dominio, y un solo punto que los convierte en HTTP.
+- **Nombres del dominio** en el código (`ReconcilePendingPayments`, `ensureStock`, `deliveryOutcome`) y comentarios que explican el porqué, no el qué.
+- **Commits pequeños y PRs por feature**, cada uno con lint, tipos y tests en verde.
+
 ## Seguridad
 
+- **Datos personales en el navegador:** solo en `sessionStorage` durante la compra; se borran al cerrar la pestaña.
 - **Mozilla Observatory: A+ (110/100), 12 de 12 pruebas.** [Ver el análisis](https://developer.mozilla.org/en-US/observatory/analyze?host=d2mwssdkhe0cnx.cloudfront.net).
 - **Datos de la tarjeta:**
   - el número y el CVC nunca llegan a la API, porque el navegador los tokeniza directo con la pasarela;
@@ -355,13 +398,13 @@ Todo con **Jest**. Los dos proyectos fallan si la cobertura baja del 80 %, tambi
 
 | Proyecto | Tests | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|---|
-| **Backend** (unitarios) | 238 | **98,84 %** | **89,31 %** | **99,09 %** | **99,2 %** |
-| **Frontend** | 208 | **99,88 %** | **97,28 %** | **100 %** | **99,87 %** |
+| **Backend** (unitarios) | 251 | **98,58 %** | **89,02 %** | **97,93 %** | **99 %** |
+| **Frontend** | 226 | **99,69 %** | **96,77 %** | **99,19 %** | **99,66 %** |
 
 Además:
-- **Backend e2e:** 13 tests sobre la app completa (compra completa, 409, 400 con todos los campos, ciudad fuera de su departamento, `GET /locations`, rate limiting y `requestId`).
-- **Backend contra PostgreSQL real:** 10 tests (reserva del cobro y cierre idempotente bajo concurrencia, stock nunca negativo, `CHECK`).
-- **Infraestructura:** 11 tests sobre la plantilla de CDK (sin NAT, RDS privada, puertos cerrados, headers y caché).
+- **Backend e2e:** 13 tests sobre la app completa (compra completa con cierre en el servidor y GET de solo lectura, 409, 400 con todos los campos, ciudad fuera de su departamento, `GET /locations`, rate limiting y `requestId`).
+- **Backend contra PostgreSQL real:** 11 tests (reserva del cobro y cierre idempotente bajo concurrencia, stock nunca negativo, `CHECK` y la consulta de pagos pendientes).
+- **Infraestructura:** 12 tests sobre la plantilla de CDK (sin NAT, RDS privada, puertos cerrados, headers, caché y la publicación de `/docs/`).
 - **Navegador real contra el sandbox, en producción:** Chrome, Firefox y WebKit a 375 × 667, con compra aprobada, rechazada, «Intentar con otra tarjeta» y recargas a mitad del pago.
 
 ```bash
@@ -397,6 +440,7 @@ npm run dev                          # http://localhost:5173 (las llamadas a /ap
 | `PAYMENT_PUBLIC_KEY` · `PAYMENT_PRIVATE_KEY` · `PAYMENT_INTEGRITY_KEY` | llaves del sandbox | Tokenizar, cobrar y firmar |
 | `BASE_FEE_IN_CENTS` · `DELIVERY_FEE_IN_CENTS` | `300000` · `1000000` | Tarifas fijas por compra |
 | `TRUST_PROXY_HOPS` | `0` en local, `1` detrás de CloudFront | IP real del cliente para el rate limiting |
+| `PAYMENT_RECONCILE_INTERVAL_MS` | `3000` (opcional; `0` lo apaga) | Cada cuánto el servidor cierra los pagos pendientes |
 
 La API valida todas las variables al arrancar y no inicia si falta alguna.
 
@@ -426,7 +470,8 @@ backend/
   src/infrastructure/  adaptadores: http, database (Prisma), payment-gateway, logging, config
   test/                e2e e integración
 frontend/
-  src/store/           Redux: productos, checkout, ubicaciones y persistencia en localStorage
+  src/store/           Redux: productos, checkout, ubicaciones, idioma y persistencia en sessionStorage
+  src/i18n/            textos en español e inglés
   src/pages/           catálogo y producto (una por ruta)
   src/components/      modal de tarjeta y entrega, resumen (Backdrop), resultado y ui/
   src/services/        API propia y tokenización en la pasarela

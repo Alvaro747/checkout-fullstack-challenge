@@ -29,6 +29,8 @@ export interface CheckoutStackProps extends StackProps {
   paymentGatewayOrigin: string;
   /** Carpeta con el build de la SPA. Si no existe, se publica una página provisional. */
   siteDirectory: string;
+  /** Documentación del repo (docs/): se publica en /docs/ (arquitectura, diagramas y capturas). */
+  docsDirectory?: string;
   baseFeeInCents?: number;
   deliveryFeeInCents?: number;
 }
@@ -282,8 +284,27 @@ export class CheckoutStack extends Stack {
     // El index.html nuevo se publica después de sus assets.
     pages.node.addDependency(hashedAssets);
 
+    // La documentación de arquitectura, en el mismo dominio: /docs/arquitectura.html.
+    if (props.docsDirectory) {
+      const docs = new s3deploy.BucketDeployment(this, 'DocsDeployment', {
+        sources: [
+          s3deploy.Source.asset(props.docsDirectory, { exclude: ['**/*.py'] }),
+        ],
+        destinationBucket: siteBucket,
+        destinationKeyPrefix: 'docs/',
+        prune: false,
+        cacheControl: [s3deploy.CacheControl.noCache()],
+        distribution,
+        distributionPaths: ['/docs/*'],
+      });
+      docs.node.addDependency(pages);
+    }
+
     // ---------- Salidas ----------
     new CfnOutput(this, 'SiteUrl', { value: `https://${distribution.distributionDomainName}` });
+    new CfnOutput(this, 'ArchitectureUrl', {
+      value: `https://${distribution.distributionDomainName}/docs/arquitectura.html`,
+    });
     new CfnOutput(this, 'ApiDocsUrl', {
       value: `https://${distribution.distributionDomainName}/api/docs`,
     });
